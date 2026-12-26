@@ -1,0 +1,17 @@
+{
+  "name": "أَثَر — منصة الروايات",
+  "short_name": "أثر",
+  "description": "منصة عربية لقراءة الروايات وكتابتها",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#2b1d14",
+  "theme_color": "#4a3326",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
