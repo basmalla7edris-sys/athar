@@ -989,11 +989,11 @@
 
       <section id="tab-forensics" class="section">
         <div class="card">
-          <h2>فاحص البصمة الرقمية الخفية</h2>
-          <p>الصق أو الصقي أي نص مشكوك في نسخه أو نقله بشكل غير مصرح به للتحقق من البصمة الرقمية المخفية المدمجة داخله.</p>
+          <h2>فاحص البصمة والتشابه</h2>
+          <p>الصق أو الصقي أي نص مشكوك في نسخه أو نقله بشكل غير مصرح به للتحقق من البصمة الرقمية المخفية، ومقارنته بالأعمال المنشورة.</p>
           <label>النص المراد فحصه</label>
           <textarea id="forensics-input" placeholder="الصق أو الصقي النص هنا..."></textarea>
-          <button id="inspect-btn" class="btn btn-gold">فحص البصمة الرقمية</button>
+          <button id="inspect-btn" class="btn btn-gold">فحص النص</button>
           <div id="forensics-result" style="margin-top: 16px;"></div>
         </div>
       </section>
@@ -1477,22 +1477,49 @@
     });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true });
 
-    document.getElementById('inspect-btn').addEventListener('click', () => {
-      const sample = document.getElementById('forensics-input').value;
-      const resultBox = document.getElementById('forensics-result');
-      if (!sample.trim()) { resultBox.innerHTML = '<p>يرجى لصق نص أولاً لإجراء الفحص.</p>'; return; }
-      const found = extractInvisibleWatermark(sample);
-      if (found) {
-        resultBox.innerHTML = `
-          <div class="novel-item">
-            <span class="badge">تم العثور على بصمة رقمية أصلية</span>
-            <p><strong>المنصة:</strong> ${escapeHtml(found.platform || 'Athar')}</p>
-            <p><strong>عنوان العمل:</strong> ${escapeHtml(found.title || 'غير محدد')}</p>
-            <p><strong>الكاتب / الكاتبة:</strong> ${escapeHtml(found.author || 'غير محدد')}</p>
-          </div>`;
-      } else {
-        resultBox.innerHTML = `<div class="novel-item"><p>لم يتم العثور على بصمة رقمية خفية داخل هذا النص (قد يكون نصاً عادياً أو تمت إزالة المحارف الخفية أثناء التحرير).</p></div>`;
+    // توحيد الكتابة العربية قبل المقارنة: نتجاهل التشكيل والترقيم وأشكال الألف والياء والتاء المربوطة
+    function normWords(t) {
+      return String(t || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/[\u200B-\u200F\u2060\uFEFF\u064B-\u065F\u0670\u0640]/g, '').replace(/\*\*|__/g, '')
+        .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    }
+    // نسبة مقاطع النص (كل 4 كلمات متتالية) الموجودة داخل العمل
+    function similarity(sample, text) {
+      const hay = ' ' + normWords(text).join(' ') + ' ', n = Math.min(4, sample.length);
+      let hit = 0; const total = sample.length - n + 1;
+      for (let i = 0; i < total; i++) if (hay.includes(' ' + sample.slice(i, i + n).join(' ') + ' ')) hit++;
+      return Math.round(hit / total * 100);
+    }
+    async function findSimilar(sample) {
+      const found = [];
+      for (let from = 0; ; from += 100) {
+        let q = sb.from('works').select('id,title,author,content,status,created_at');
+        q = ownerUnlocked ? q.in('status', ['approved', 'pending']) : q.eq('status', 'approved');
+        const { data, error } = await q.order('created_at').order('id').range(from, from + 99);
+        if (error) throw error;
+        (data || []).forEach((w) => { const pct = similarity(sample, w.content); if (pct >= 30) found.push({ ...w, pct }); });
+        if (!data || data.length < 100) return found;
       }
+    }
+    document.getElementById('inspect-btn').addEventListener('click', async (ev) => {
+      const text = document.getElementById('forensics-input').value;
+      const resultBox = document.getElementById('forensics-result');
+      if (!text.trim()) { resultBox.innerHTML = '<p>يرجى لصق نص أولاً لإجراء الفحص.</p>'; return; }
+      const mark = extractInvisibleWatermark(text), sample = normWords(text);
+      let html = mark ? `<div class="novel-item"><span class="badge">تم العثور على بصمة رقمية</span>
+        <p><strong>عنوان العمل:</strong> ${escapeHtml(mark.title || 'غير محدد')}</p><p><strong>الكاتب / الكاتبة:</strong> ${escapeHtml(mark.author || 'غير محدد')}</p></div>`
+        : '<div class="novel-item"><p>لا توجد بصمة خفية في هذا النص.</p></div>';
+      if (sample.length < 6) html += '<p>الصق 6 كلمات على الأقل لمقارنة النص بالأعمال.</p>';
+      else if (sb) {
+        ev.target.disabled = true; resultBox.innerHTML = '<p>جارٍ المقارنة بالأعمال...</p>';
+        try {
+          const list = await findSimilar(sample);
+          html += list.length ? '<p>أعمال فيها نص مشابه (الأقدم أولًا):</p>' + list.map((w) => `<div class="novel-item"><span class="badge">تشابه ${w.pct}%</span>
+            <p><strong>${escapeHtml(w.title)}</strong> — ${escapeHtml(w.author)}</p><p class="st-meta">أُضيف ${new Date(w.created_at).toLocaleDateString('ar-EG')}${w.status === 'pending' ? ' • بانتظار المراجعة' : ''}</p></div>`).join('')
+            : '<p>لا يوجد نص مشابه في الأعمال المنشورة.</p>';
+        } catch (e) { html += '<p>تعذّرت المقارنة، تأكد من الاتصال وحاول مرة أخرى.</p>'; }
+        ev.target.disabled = false;
+      }
+      resultBox.innerHTML = html;
     });
 
 
