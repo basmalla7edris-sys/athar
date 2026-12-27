@@ -769,6 +769,7 @@
       </div>
 
       <section id="tab-home" class="section active">
+        <div id="home-continue"></div>
         <h2 class="home-h">آخر التحديثات</h2><div id="home-updates"></div>
         <h2 class="home-h">وصل حديثًا</h2><div id="home-new"></div>
         <p style="text-align:center"><button class="btn btn-gold" onclick="switchTab('library')">تصفّح المكتبة كاملة</button></p>
@@ -1182,7 +1183,7 @@
             ${w.cover ? `<img src="${w.cover}" alt="" style="width:90px;height:130px;object-fit:cover;border-radius:6px;float:right;margin-left:10px">` : ''}<span class="badge">${escapeHtml(w.workType || 'رواية')} • ${escapeHtml(w.genre || 'أدب')}</span> ${stBadge(w)} ${tagsHtml(w)}
             <h3>${escapeHtml(w.title)}</h3>
             <p>بقلم: <strong ${w.userId ? `style="cursor:pointer;text-decoration:underline" onclick="openProfile('${w.userId}')"` : ''}>${escapeHtml(w.author)}</strong>${vb(w.userId)}${w.ageRating && w.ageRating !== 'all' ? ' <span class="badge">+' + w.ageRating + '</span>' : ''}</p>
-            <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml((w.content || '').slice(0, 130))}...</p>
+            <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml((w.excerpt || w.content || '').slice(0, 130))}...</p>
           </div>
           <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <button class="btn" onclick="toggleLike('${w.id}')">${likedByMe(w.id) ? '♥' : '♡'} ${likeCount(w.id)}</button> <span>👁 ${w.reads || 0}</span></div>
         </div>
@@ -1270,9 +1271,7 @@
       layer.style.visibility = 'visible';
     }
 
-    function openApprovedWork(id) {
-      const work = getPublishedWorks().find((item) => item.id === id);
-      if (!work) return;
+    function showWork(work) {
       currentWorkId = work.id;
       bumpRead(work.id);
       currentWatermarkAuthor = work.author || 'أَثَر';
@@ -1401,9 +1400,8 @@
         authorUnlocked = true; contentEl.classList.add('author-unlocked');
         document.getElementById('toggle-author-mode-btn').textContent = 'قفل وضع الكاتب'; showToast('تم الفتح بصلاحية المالكة'); return;
       }
-      const expectedCode = (work && work.passcode) || 'athar2026';
-      const entered = prompt('أدخل أو أدخلي رمز مرور الكاتب لتفعيل النسخ للكاتب فقط:');
-      if (entered !== null && await passOk(entered, expectedCode)) {
+            const entered = prompt('أدخل أو أدخلي رمز مرور الكاتب لتفعيل النسخ للكاتب فقط:');
+      if (entered !== null && await checkPass(work, entered)) {
         authorUnlocked = true;
         contentEl.classList.add('author-unlocked');
         document.getElementById('toggle-author-mode-btn').textContent = 'قفل وضع الكاتب';
@@ -1582,10 +1580,9 @@
       if (!sb || !navigator.onLine) return;
       try {
         await sb.rpc('publish_due_chapters');
-        const pub = await sb.from('works').select('*').eq('status', 'approved').order('created_at', { ascending: false });
-        if (pub.data) { const pl = pub.data.map(toWork).filter(visibleAge); safeSetPub(pl); pl.forEach((w) => { if (offIds.has(w.id)) offPut(w); }); }
+        await pullPublished();
         if (ownerUnlocked) {
-          const pen = await sb.from('works').select('*').eq('status', 'pending').order('created_at', { ascending: false });
+          const pen = await sb.from('works').select(OWN_COLS).eq('status', 'pending').order('created_at', { ascending: false });
           if (pen.data) localStorage.setItem(PENDING_KEY, JSON.stringify(pen.data.map(toWork)));
         }
         if (user && profile) {
@@ -1597,7 +1594,7 @@
           if (lb.data) { jset(LIB_KEY, lb.data.map((x) => x.work_id)); libList = {}; lb.data.forEach((x) => { if (x.list_id) libList[x.work_id] = x.list_id; }); }
           await loadLists();
           const pg = await sb.from('reading_progress').select('*');
-          if (pg.data) { const pr = jget(PROG_KEY, {}); pg.data.forEach((x) => pr[x.work_id] = { ch: x.chapter, pct: x.pct / 100 }); jset(PROG_KEY, pr); }
+          if (pg.data) { const pr = jget(PROG_KEY, {}); pg.data.forEach((x) => pr[x.work_id] = { ch: x.chapter, pct: x.pct / 100, t: +new Date(x.updated_at) }); jset(PROG_KEY, pr); }
         }
         const tr = await sb.from('profiles').select('id').or('trusted.eq.true,is_admin.eq.true');
         trustedIds = new Set((tr.data || []).map((x) => x.id));
@@ -1676,7 +1673,7 @@
     document.getElementById('auth-logout').addEventListener('click', async () => {
       try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
       Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k));
-      [MSG_KEY, NOTE_KEY, LIB_KEY, ME_KEY, PENDING_KEY].forEach((k) => localStorage.removeItem(k));
+      [MSG_KEY, NOTE_KEY, LIB_KEY, ME_KEY, PENDING_KEY, PROG_KEY].forEach((k) => localStorage.removeItem(k));
       showToast('تم تسجيل الخروج');
       setTimeout(() => location.reload(), 350);
     });
@@ -1710,7 +1707,7 @@
           <p>المتابعون: <strong>${followers.length}</strong> &nbsp;|&nbsp; يتابع: <strong>${following.length}</strong></p>
           ${mine ? '<button class="btn" onclick="editBio()">تعديل النبذة</button> <button class="btn" onclick="renameMe()">تغيير الاسم</button> <button class="btn" onclick="pickAvatar()">تغيير الصورة</button> <button class="btn btn-reject" onclick="removeAvatar()">إزالة الصورة</button>' : (user ? `<button class="btn btn-gold" onclick="toggleFollow('${viewing}', ${!!isF})">${isF ? 'إلغاء المتابعة' : 'متابعة'}</button>` : '<p>سجّلي الدخول للمتابعة.</p>')}
         </div>
-        ${!mine && user ? `<div class="card"><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button>${ownerUnlocked ? ` <button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.data.banned})">${p.data.banned ? 'رفع الحظر' : 'حظر من النشر'}</button>` : ''}${p.data.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}</div>` : ''}
+        ${!mine && user ? `<div class="card"><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button><button class="btn btn-reject" onclick="toggleBlock('${viewing}')">${myBlocks.has(viewing) ? 'إلغاء الحظر عن مراسلتي' : 'حظر من مراسلتي'}</button>${ownerUnlocked ? ` <button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.data.banned})">${p.data.banned ? 'رفع الحظر' : 'حظر من النشر'}</button>` : ''}${p.data.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}</div>` : ''}
         <div class="card"><h3>الأعمال المنشورة</h3>${(w.data || []).length ? w.data.map((x) => `<p>• ${escapeHtml(x.title)} <button class="btn btn-gold" onclick="openApprovedWork('${x.id}')">قراءة</button>${mine ? ` <button class="btn btn-gold" onclick="openAddChapter('${x.id}')">＋ فصل</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل</button>` : ''}</p>`).join('') : '<p>لا أعمال منشورة بعد.</p>'}</div>
         <div class="card"><h3>يتابع</h3><p>${list(following)}</p><h3>المتابعون</h3><p>${list(followers)}</p></div>
         ${mine ? '<div id="my-stats" class="card"></div>' : ''}
@@ -1854,7 +1851,7 @@
       return out.map((c) => ({ title: c.title || (out.length > 1 ? 'المقدمة' : ''), text: c.lines.join('\n').trim() }));
     }
     function saveProg(id, ch, pct, now) {
-      const p = jget(PROG_KEY, {}); p[id] = { ch, pct }; jset(PROG_KEY, p);
+      const p = jget(PROG_KEY, {}); p[id] = { ch, pct, t: Date.now() }; jset(PROG_KEY, p);
       if (sb && user) {
         clearTimeout(progTimer);
         progTimer = setTimeout(() => sb.from('reading_progress').upsert({ user_id: user.id, work_id: id, chapter: ch, pct: Math.round(pct * 100), updated_at: new Date().toISOString() }), now ? 300 : 4000);
@@ -1871,7 +1868,7 @@
       loadComments(); refreshReaderLike(); bumpChapter(work.id, readerIdx); renderChList(); applyReaderStyle(); loadParaComments(); refreshReaderOffline();
       setTimeout(() => window.scrollTo(0, pct ? pct * (document.documentElement.scrollHeight - window.innerHeight) : 0), 80);
     }
-    function gotoChIdx(v) { const w = getPublishedWorks().find((n) => n.id === currentWorkId); if (w) showChapter(w, +v, 0); }
+    function gotoChIdx(v) { if (currentWork) showChapter(currentWork, +v, 0); }
     function gotoCh(d) { const i = readerIdx + d; if (i >= 0 && i < readerChapters.length) gotoChIdx(i); }
     window.addEventListener('scroll', () => {
       if (!currentWorkId || !document.getElementById('tab-reader').classList.contains('active')) return;
@@ -1973,7 +1970,7 @@
       document.querySelector('#writer-form button[type=submit]').textContent = on ? 'حفظ التعديلات' : 'إرسال للمراجعة';
     }
     async function startEdit(id) {
-      const { data: w } = await sb.from('works').select('*').eq('id', id).eq('user_id', user.id).maybeSingle();
+      const { data: w } = await sb.from('works').select(OWN_COLS).eq('id', id).eq('user_id', user.id).maybeSingle();
       if (!w) return showToast('تعذّر فتح العمل');
       const f = (i) => document.getElementById(i);
       f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
@@ -2050,10 +2047,9 @@
       return m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : `منذ ${Math.floor(m / 1440)} يوم`;
     }
     const coverImg = (w, a, b) => w.cover ? `<img src="${w.cover}" alt="" style="width:${a}px;height:${b}px;object-fit:cover;border-radius:6px;flex:0 0 auto">` : '';
-    function openLatest(id) {
-      openApprovedWork(id);
-      const w = getPublishedWorks().find((x) => x.id === id);
-      if (w && readerChapters.length > 1) showChapter(w, readerChapters.length - 1, 0);
+    async function openLatest(id) {
+      await openApprovedWork(id);
+      if (currentWork && currentWork.id === id && readerChapters.length > 1) showChapter(currentWork, readerChapters.length - 1, 0);
     }
     function renderHome() {
       const upd = document.getElementById('home-updates'), nw = document.getElementById('home-new'); if (!upd || !nw) return;
@@ -2222,7 +2218,7 @@
     renderDrafts();
     /* --- تعديل عمل = طلب مراجعة --- */
     async function startEdit(id) {
-      const { data: w } = await sb.from('works').select('*').eq('id', id).eq('user_id', user.id).maybeSingle();
+      const { data: w } = await sb.from('works').select(OWN_COLS).eq('id', id).eq('user_id', user.id).maybeSingle();
       if (!w) return showToast('تعذّر فتح العمل');
       const f = (i) => document.getElementById(i);
       f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
@@ -2616,7 +2612,7 @@
       const [a, b, w] = await Promise.all([
         sb.from('follows').select('follower_id').eq('followed_id', viewing),
         sb.from('follows').select('followed_id').eq('follower_id', viewing),
-        sb.from('works').select('*').eq('user_id', viewing).eq('status', 'approved').order('created_at', { ascending: false })]);
+        sb.from('works').select(OWN_COLS).eq('user_id', viewing).eq('status', 'approved').order('created_at', { ascending: false })]);
       const followers = (a.data || []).map((x) => x.follower_id), following = (b.data || []).map((x) => x.followed_id), works = w.data || [];
       const info = {}, ids = [...new Set([...followers, ...following])];
       if (ids.length) { const r = await sb.from('profiles').select('id,username,avatar').in('id', ids); (r.data || []).forEach((x) => info[x.id] = x); }
@@ -2625,14 +2621,14 @@
       const person = (id, z) => `<a href="#" onclick="event.preventDefault();openProfile('${id}')" style="text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:8px">${avatarHtml((info[id] || {}).avatar, (info[id] || {}).username, z)} <span>${escapeHtml((info[id] || {}).username || '؟')}</span>${vb(id)}</a>`;
       const menu = mine
         ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="editBio()">تعديل النبذة</button><button class="btn" onclick="renameMe()">تغيير الاسم</button><button class="btn" onclick="pickAvatar()">تغيير الصورة</button><button class="btn btn-reject" onclick="removeAvatar()">إزالة الصورة</button><button class="btn" onclick="pickBanner()">تغيير الغلاف</button><button class="btn btn-reject" onclick="removeBanner()">إزالة الغلاف</button></div></details>`
-        : (user ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button>${ownerUnlocked ? `<button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.banned})">${p.banned ? 'رفع الحظر' : 'حظر من النشر'}</button><button class="btn btn-gold" onclick="setTrusted('${viewing}', ${!p.trusted})">${p.trusted ? 'إلغاء كاتب موثوق' : '✓ كاتب موثوق'}</button>` : ''}</div></details>` : '');
+        : (user ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button><button class="btn btn-reject" onclick="toggleBlock('${viewing}')">${myBlocks.has(viewing) ? 'إلغاء الحظر عن مراسلتي' : 'حظر من مراسلتي'}</button>${ownerUnlocked ? `<button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.banned})">${p.banned ? 'رفع الحظر' : 'حظر من النشر'}</button><button class="btn btn-gold" onclick="setTrusted('${viewing}', ${!p.trusted})">${p.trusted ? 'إلغاء كاتب موثوق' : '✓ كاتب موثوق'}</button>` : ''}</div></details>` : '');
       const followBtn = (!mine && user) ? `<button class="btn btn-gold" onclick="toggleFollow('${viewing}', ${isF})">${isF ? 'إلغاء المتابعة' : '＋ متابعة'}</button>` : '';
       const tab = (k, t) => `<span class="pf-tab ${profTab === k ? 'on' : ''}" onclick="setProfTab('${k}')">${t}</span>`;
       const joined = p.created_at ? new Date(p.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
       const side = `<div class="card"><p>${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
         <hr><h4>المتابعون</h4><div class="pf-avs">${followers.slice(0, 7).map((i) => `<a href="#" title="${escapeHtml((info[i] || {}).username || '')}" onclick="event.preventDefault();openProfile('${i}')">${avatarHtml((info[i] || {}).avatar, (info[i] || {}).username, 38)}</a>`).join('') || '<span class="st-meta">لا أحد بعد</span>'}${followers.length > 7 ? `<span class="pf-more" onclick="setProfTab('followers')">+${followers.length - 7}</span>` : ''}</div></div>`;
       const wk = works.length ? works.map((x) => `<div class="pf-work">${x.cover && AV_OK.test(x.cover) ? `<img class="pf-wc" src="${x.cover}" alt="">` : '<div class="pf-wc"></div>'}
-        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${x.reads || 0} • ♥ ${likeCount(x.id)} • ☰ ${parseChapters(x.content).length} فصل</div>
+        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${x.reads || 0} • ♥ ${likeCount(x.id)} • ☰ ${x.chapters || 1} فصل</div>
         <p style="font-size:.9rem">${escapeHtml((x.note || '').slice(0, 160))}</p>${stBadge(x)} ${tagsHtml(x)}
         <div><button class="btn btn-gold" onclick="openApprovedWork('${x.id}')">قراءة</button>${mine ? ` <button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل</button>` : ''}</div></div></div>`).join('') : '<p>لا قصص منشورة بعد.</p>';
       const all = getPublishedWorks();
@@ -2697,14 +2693,14 @@
       const box = document.getElementById('keys-box');
       if (!sb || !ownerUnlocked) { box.innerHTML = '<div class="card"><p>هذه الصفحة للمالكة فقط.</p></div>'; return; }
       const [w, t, def] = await Promise.all([
-        sb.from('works').select('id,title,author,passcode').eq('status', 'approved').order('created_at', { ascending: false }),
+        sb.from('works').select('id,title,author').eq('status', 'approved').order('created_at', { ascending: false }),
         sb.from('profiles').select('id,username').eq('trusted', true), sha('athar2026')]);
       box.innerHTML = `
         <div class="card"><h3>🔑 كلمة مرور حسابك</h3><p class="st-meta">كلمات المرور لا يمكن عرضها لأنها محفوظة مشفّرة ولا يعرفها أحد حتى النظام. لكن تستطيعين تغييرها أو طلب رابط استعادة.</p>
           <button class="btn" onclick="changeMyPassword()">تغيير كلمة مرور حسابي</button> <button class="btn" onclick="resetByEmail()">إرسال رابط الاستعادة لبريدي</button></div>
         <div class="card"><h3>رمز وضع الكاتب</h3><p>الرمز الافتراضي لأي عمل لم يضع كاتبه رمزًا خاصًا: <strong>athar2026</strong> <button class="btn" onclick="navigator.clipboard.writeText('athar2026');showToast('تم النسخ')">نسخ</button></p>
           <p class="st-meta">وبصفتك المالكة، زر "تفعيل وضع الكاتب" داخل القارئ يفتح لك أي عمل مباشرة دون رمز.</p></div>
-        <div class="card"><h3>رموز الأعمال</h3>${(w.data || []).map((x) => `<p><strong>${escapeHtml(x.title)}</strong> — ${escapeHtml(x.author)}<br><span class="st-meta">${(x.passcode === def || x.passcode === 'athar2026') ? 'الرمز الافتراضي' : 'رمز خاص (مشفّر)'}</span> <button class="btn" onclick="setWorkPass('${x.id}')">تعيين رمز جديد</button></p>`).join('') || '<p>لا أعمال منشورة.</p>'}</div>
+        <div class="card"><h3>رموز الأعمال</h3>${(w.data || []).map((x) => `<p><strong>${escapeHtml(x.title)}</strong> — ${escapeHtml(x.author)}<br> <button class="btn" onclick="setWorkPass('${x.id}')">تعيين رمز جديد</button></p>`).join('') || '<p>لا أعمال منشورة.</p>'}</div>
         <div class="card"><h3>✓ الكتّاب الموثوقون</h3><p class="st-meta">أعمال هؤلاء وفصولهم وتعديلاتهم تُنشر مباشرة دون مراجعة. لإضافة كاتب: افتحي صفحته واختاري ⋯ ثم "✓ كاتب موثوق".</p>
           ${(t.data || []).map((x) => `<p>${linkName(x.id, x.username)} <button class="btn btn-reject" onclick="setTrusted('${x.id}', false)">إلغاء الثقة</button></p>`).join('') || '<p>لا أحد بعد.</p>'}</div>`;
     }
@@ -2754,6 +2750,7 @@
     /* ===== القراءة بدون إنترنت ===== */
     let offIds = new Set(), offList = [];
     function safeSetPub(list) {
+      list = list.map(({ content, ...w }) => w);
       try { localStorage.setItem(PUBLISHED_KEY, JSON.stringify(list)); }
       catch (e) { try { localStorage.setItem(PUBLISHED_KEY, JSON.stringify(list.map((w) => ({ ...w, cover: '' })))); } catch (e2) { console.warn('storage full'); } }
     }
@@ -2781,7 +2778,7 @@
       (String(content || '').match(/!\[[^\]]*\]\(([^)\s]+)\)/g) || []).forEach((m) => { const u = (m.match(/\(([^)\s]+)\)/) || [])[1]; if (u && u.startsWith(IMG_PREFIX)) fetch(u).catch(() => {}); });
     }
     async function toggleOffline() {
-      const w = getPublishedWorks().find((x) => x.id === currentWorkId); if (!w) return;
+      const w = currentWork; if (!w) return;
       if (offIds.has(w.id)) { await offDel(w.id); offIds.delete(w.id); offList = offList.filter((x) => x.id !== w.id); showToast('أُزيل التنزيل'); }
       else {
         if (!navigator.onLine) return showToast('يجب أن تكون متصلًا بالإنترنت للتنزيل');
@@ -2820,6 +2817,7 @@
     const fmtNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n);
     function renderHome() {
       const upd = document.getElementById('home-updates'), nw = document.getElementById('home-new'); if (!upd || !nw) return;
+      renderContinue();
       const all = getPublishedWorks().slice();
       if (!all.length) { upd.innerHTML = nw.innerHTML = '<p>لا أعمال منشورة بعد.</p>'; return; }
       const at = (w) => new Date(w.updatedAt || w.submittedAt || 0), bt = (w) => new Date(w.submittedAt || 0);
@@ -2901,7 +2899,7 @@
       if (!formOpen) showStoriesView();
       if (!user || !profile) { sv.innerHTML = '<div class="card st-empty"><p>سجّلي الدخول لتبدئي الكتابة.</p><button class="btn btn-gold" onclick="switchTab(\'auth\')">تسجيل الدخول</button></div>'; return; }
       const [w, q, dr] = await Promise.all([
-        sb.from('works').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+        sb.from('works').select(OWN_COLS).eq('user_id', user.id).order('created_at', { ascending: false }),
         sb.from('chapter_queue').select('*').eq('user_id', user.id).in('status', ['pending', 'approved']).order('created_at'),
         sb.from('drafts').select('*').eq('user_id', user.id).order('updated_at', { ascending: false })]);
       const data = w.data || [], qBy = {}, dBy = {}; myWorksCache = {}; data.forEach((x) => myWorksCache[x.id] = x);
@@ -2988,6 +2986,61 @@
     }
     function closeLegal() { document.getElementById('legal-modal').style.display = 'none'; }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLegal(); });
+    /* ===== تحميل خفيف: القوائم بلا نصوص، والنص عند الفتح ===== */
+    var currentWork = null, myBlocks = new Set();
+    const META = 'id,title,author,work_type,genre,note,status,created_at,updated_at,user_id,age_rating,reads,tags,completed,excerpt,chapters';
+    const OWN_COLS = META + ',cover,content';
+    const covers = new Map(), offFresh = new Set();
+    const metaWork = (r) => ({ ...toWork({ ...r, cover: covers.get(r.id) || '' }), excerpt: r.excerpt, chapters: r.chapters });
+    async function fetchContent(id) { const { data } = await sb.from('works').select('content').eq('id', id).maybeSingle(); return data && data.content; }
+    async function pullPublished() {
+      const { data } = await sb.from('works').select(META).eq('status', 'approved').order('created_at', { ascending: false });
+      if (!data) return;
+      const need = data.filter((r) => !covers.has(r.id)).map((r) => r.id);
+      for (let i = 0; i < need.length; i += 40) {
+        const c = await sb.from('works').select('id,cover').in('id', need.slice(i, i + 40));
+        (c.data || []).forEach((x) => covers.set(x.id, x.cover || ''));
+      }
+      const list = data.map(metaWork); safeSetPub(list);
+      for (const w of list) {
+        if (!offIds.has(w.id)) continue;
+        const old = offList.find((x) => x.id === w.id), key = w.id + w.updatedAt + w.chapters;
+        if (offFresh.has(key)) continue;
+        const content = await fetchContent(w.id); if (!content) continue;
+        const full = { ...old, ...w, content };
+        if (await offPut(full)) { offList = [...offList.filter((x) => x.id !== w.id), full]; offFresh.add(key); }
+      }
+      if (user) { const b = await sb.from('blocks').select('blocked_id'); myBlocks = new Set((b.data || []).map((x) => x.blocked_id)); }
+    }
+    let openSeq = 0;
+    async function openApprovedWork(id) {
+      const seq = ++openSeq, off = offList.find((x) => x.id === id);
+      const meta = getPublishedWorks().find((x) => x.id === id) || off; if (!meta) return;
+      let content = null;
+      if (sb && navigator.onLine) { try { content = await fetchContent(id); } catch (e) {} }
+      content = content || (off && off.content) || meta.content;
+      if (seq !== openSeq) return;
+      if (!content) return showToast('هذا العمل غير محمّل، اتصل بالإنترنت لقراءته');
+      currentWork = { ...meta, content }; showWork(currentWork);
+    }
+    async function checkPass(work, code) {
+      if (!sb) return passOk(code, (work && work.passcode) || 'athar2026');
+      const { data } = await sb.rpc('check_work_passcode', { wid: work.id, code, hashed: await sha(code) });
+      return data === true;
+    }
+    function renderContinue() {
+      const box = document.getElementById('home-continue'), pr = jget(PROG_KEY, {});
+      const list = getPublishedWorks().filter((w) => pr[w.id]).sort((a, b) => (pr[b.id].t || 0) - (pr[a.id].t || 0)).slice(0, 3);
+      box.innerHTML = list.length ? '<h2 class="home-h">متابعة القراءة</h2>' + list.map((w) => `<div class="sw-row"><div><strong>${escapeHtml(w.title)}</strong><div class="st-meta">الفصل ${pr[w.id].ch + 1}${w.chapters ? ' من ' + w.chapters : ''}</div></div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">متابعة</button></div>`).join('') : '';
+    }
+    async function toggleBlock(id) {
+      const on = myBlocks.has(id);
+      const { error } = on ? await sb.from('blocks').delete().eq('blocker_id', user.id).eq('blocked_id', id) : await sb.from('blocks').insert({ blocker_id: user.id, blocked_id: id });
+      if (error) return showToast(error.message);
+      if (on) myBlocks.delete(id); else myBlocks.add(id);
+      showToast(on ? 'أُلغي الحظر' : 'لن يستطيع مراسلتك'); renderProfile();
+    }
+
     /* ===== حالة العمل ===== */
     function isNovel(w) { return ['رواية', 'قصة قصيرة'].includes(w.workType || w.work_type || 'رواية'); }
     function stBadge(w) { return isNovel(w) ? `<span class="badge">${w.completed ? '✓ مكتملة' : '✎ مستمرة'}</span>` : ''; }
@@ -3056,7 +3109,7 @@
       const st = e.state;
       if (!st) { navCur = null; app.style.display = 'none'; document.getElementById('splash-screen').style.display = 'flex'; return; }
       navRestoring = true; navCur = st;
-      if (st.tab === 'reader' && st.work) { openApprovedWork(st.work); switchTab('reader'); }
+      if (st.tab === 'reader' && st.work) openApprovedWork(st.work);
       else {
         if (st.tab === 'profile') { viewing = st.viewing; searchMode = !st.viewing; profTab = st.prof || 'about'; }
         switchTab(st.tab);
