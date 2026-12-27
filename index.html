@@ -375,6 +375,9 @@
     .ed-bar button { border: 1px solid var(--border-ornate); background: transparent; color: var(--text-main); border-radius: 12px; padding: 4px 11px; font-size: .9rem; cursor: pointer; }
     .ed-bar .ed-full { border-radius: 999px; border-color: var(--gold); color: var(--gold-bright); padding: 5px 16px; }
     .ed-tools { display: inline-flex; gap: 4px; }
+    .ed-live { display: none; max-height: 30vh; overflow: auto; margin-top: 6px; padding: 8px 12px; border: 1px dashed var(--border-ornate); border-radius: 12px; }
+    .ed-live::before { content: 'شكل الكتابة للقارئ'; font-size: .8rem; color: var(--text-sub); }
+    .ed-live strong, #reader-content strong, #ed-preview-body strong { font-weight: 800; }
     .ed-count { font-size: .8rem; color: var(--text-sub); }
     .ed-area { min-height: 58vh; line-height: 2; resize: vertical; }
     .ed-wrap.ed-fs { position: fixed; inset: 0; z-index: 9999; background: var(--bg-deep); padding: 12px; display: flex; flex-direction: column; margin: 0; }
@@ -2391,7 +2394,7 @@
     function renderParas(text) { openPara = null; paraData = {}; buildParas(document.getElementById('reader-content'), text, true); }
     function previewText(t) { buildParas(document.getElementById('ed-preview-body'), t, false); document.getElementById('ed-preview').style.display = 'block'; }
     function edInsert(ta, txt) {
-      const s = ta.selectionStart, e = ta.selectionEnd; ta.value = ta.value.slice(0, s) + txt + ta.value.slice(e);
+      let s = ta.value.indexOf('\n', ta.selectionEnd); if (s < 0) s = ta.value.length; ta.value = ta.value.slice(0, s) + txt + ta.value.slice(s); // لا نمسح الكلام المظلل
       ta.focus(); ta.setSelectionRange(s + txt.length, s + txt.length); ta.dispatchEvent(new Event('input'));
     }
     function pickChapterImage(ta) {
@@ -2424,8 +2427,38 @@
       wrap.appendChild(bar); wrap.appendChild(ta); ta.classList.add('ed-area');
       const cnt = bar.querySelector('.ed-count'), upd = () => { cnt.textContent = (ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0) + ' كلمة'; };
       ta.addEventListener('input', upd); upd();
-      const wrapSel = (l, r) => { const s = ta.selectionStart, e = ta.selectionEnd, mid = ta.value.slice(s, e) || 'نص'; ta.value = ta.value.slice(0, s) + l + mid + r + ta.value.slice(e); ta.focus(); ta.setSelectionRange(s + l.length, s + l.length + mid.length); ta.dispatchEvent(new Event('input')); };
-      const prefix = (p) => { const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd, a = v.lastIndexOf('\n', s - 1) + 1; let b = v.indexOf('\n', e); if (b < 0) b = v.length; ta.value = v.slice(0, a) + v.slice(a, b).split('\n').map((x) => x.startsWith(p) ? x : p + x).join('\n') + v.slice(b); ta.focus(); ta.dispatchEvent(new Event('input')); };
+      // التنسيق سطر بسطر (العلامة لا تعمل لو امتدت على أكثر من سطر)، والضغط مرة ثانية يلغيه
+      const wrapSel = (l, r) => {
+        const s = ta.selectionStart, e = ta.selectionEnd, mid = ta.value.slice(s, e) || 'نص';
+        if (ta.value.slice(s - l.length, s) === l && ta.value.slice(e, e + r.length) === r) {
+          ta.value = ta.value.slice(0, s - l.length) + mid + ta.value.slice(e + r.length);
+          ta.focus(); ta.setSelectionRange(s - l.length, e - l.length);
+        } else {
+          const out = mid.split('\n').map((line) => {
+            const m = line.match(/^(\s*(?:> |:: )?)(.*?)(\s*)$/);
+            if (!m[2]) return line;
+            const on = m[2].startsWith(l) && m[2].endsWith(r) && m[2].length > l.length + r.length;
+            return m[1] + (on ? m[2].slice(l.length, -r.length) : l + m[2] + r) + m[3];
+          }).join('\n');
+          ta.value = ta.value.slice(0, s) + out + ta.value.slice(e);
+          ta.focus();
+          if (mid.includes('\n') || out !== l + mid + r) ta.setSelectionRange(s, s + out.length);
+          else ta.setSelectionRange(s + l.length, s + l.length + mid.length);
+        }
+        ta.dispatchEvent(new Event('input'));
+      };
+      // معاينة فورية تحت مربع الكتابة
+      const live = document.createElement('div'); live.className = 'ed-live'; wrap.appendChild(live);
+      const showLive = () => { const on = /\*\*[^*\n]+\*\*|__[^_\n]+__|^(> |:: |---)/m.test(ta.value); live.style.display = on ? 'block' : 'none'; if (on) buildParas(live, ta.value, false); };
+      ta.addEventListener('input', showLive); ta.addEventListener('focus', showLive);
+      // اقتباس أو توسيط: الضغط مرة ثانية يلغيه، واختيار أحدهما يلغي الآخر
+      const prefix = (p) => {
+        const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd, a = v.lastIndexOf('\n', s - 1) + 1;
+        let b = v.indexOf('\n', e); if (b < 0) b = v.length;
+        const lines = v.slice(a, b).split('\n'), all = lines.every((x) => x.startsWith(p));
+        const out = lines.map((x) => { const bare = x.replace(/^(> |:: )/, ''); return all ? bare : p + bare; }).join('\n');
+        ta.value = v.slice(0, a) + out + v.slice(b); ta.focus(); ta.setSelectionRange(a, a + out.length); ta.dispatchEvent(new Event('input'));
+      };
       bar.querySelector('.ed-tools').addEventListener('click', (ev) => {
         const k = ev.target.closest('button') && ev.target.closest('button').dataset.k; if (!k) return;
         if (k === 'b') wrapSel('**', '**'); else if (k === 'i') wrapSel('__', '__'); else if (k === 'q') prefix('> ');
