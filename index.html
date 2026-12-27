@@ -1506,6 +1506,7 @@
         <p style="font-size:.8rem">${fmt(n.at)}</p></div>`).join('') : '<div class="card"><p>لا توجد إشعارات.</p></div>';
     }
     function renderMessages() {
+      if (sb) return renderChats();
       const me = myName();
       document.getElementById('me-line').textContent = me ? `أنت مسجّل باسم: ${me}` : 'لم تحدد اسمك بعد؛ سيُطلب عند أول إرسال.';
       const l = jget(MSG_KEY, []).filter((m) => m.from === me || m.to === me);
@@ -1586,8 +1587,7 @@
           if (pen.data) localStorage.setItem(PENDING_KEY, JSON.stringify(pen.data.map(toWork)));
         }
         if (user && profile) {
-          const m = await sb.from('messages').select('*').order('created_at', { ascending: false });
-          if (m.data) jset(MSG_KEY, m.data.map((x) => ({ id: x.id, from: x.from_name, to: x.to_name, text: x.text, at: x.created_at })));
+          await pullMessages();
           const nt = await sb.from('notifications').select('*').order('created_at', { ascending: false });
           if (nt.data) jset(NOTE_KEY, nt.data.map((n) => ({ id: n.id, to: profile.username, text: n.text, link: n.link || '', read: n.read, at: n.created_at })));
           const lb = await sb.from('library').select('work_id,list_id');
@@ -1811,14 +1811,14 @@
       if (document.getElementById('tab-profile').classList.contains('active')) renderProfile();
     }
     let repCache = {};
-    const KIND = { work: 'عمل', status: 'حالة', member: 'عضو' };
+    const KIND = { work: 'عمل', status: 'حالة', member: 'عضو', comment: 'تعليق', message: 'رسالة' };
     async function loadReports() {
       const box = document.getElementById('reports-box');
       if (!sb || !ownerUnlocked) { box.innerHTML = '<div class="card"><p>هذه الصفحة للمالكة فقط.</p></div>'; return; }
       loadQueue(); loadTickets();
       const { data } = await sb.from('reports').select('*').eq('resolved', false).order('created_at', { ascending: false });
       repCache = {}; (data || []).forEach((x) => repCache[x.id] = x);
-      box.innerHTML = (data || []).length ? data.map((x) => `<div class="card"><p><strong>${KIND[x.kind]}</strong> — ${escapeHtml(x.reason)}</p><p style="font-size:.8rem">${fmt(x.created_at)}</p>
+      box.innerHTML = (data || []).length ? data.map((x) => `<div class="card"><p><strong>${KIND[x.kind]}</strong> — ${escapeHtml(x.reason)}</p><p style="white-space:pre-wrap">${escapeHtml(x.snapshot || '')}</p><p style="font-size:.8rem">${fmt(x.created_at)}</p>
         ${x.kind === 'work' ? `<button class="btn" onclick="openApprovedWork('${x.target_id}')">فتح العمل</button>` : ''}${x.kind === 'member' ? `<button class="btn" onclick="openProfile('${x.target_id}')">فتح الملف</button>` : ''}
         ${x.kind !== 'member' ? `<button class="btn btn-reject" onclick="repAct('${x.id}','delete')">حذف المحتوى</button>` : ''}
         <button class="btn btn-reject" onclick="repAct('${x.id}','ban')">حظر صاحبه</button> <button class="btn btn-gold" onclick="repAct('${x.id}','done')">تم</button></div>`).join('')
@@ -1826,6 +1826,11 @@
     }
     async function repAct(id, act) {
       const x = repCache[id]; if (!x) return;
+      if (x.kind === 'comment' || x.kind === 'message') {
+        if (act === 'delete') { const { error } = await sb.rpc('admin_delete_reported', { rid: id }); if (error) return showToast(error.message); }
+        if (act === 'ban' && x.target_user) await setBan(x.target_user, true);
+        await sb.from('reports').update({ resolved: true }).eq('id', id); return loadReports();
+      }
       const tbl = x.kind === 'work' ? 'works' : 'statuses';
       if (act === 'delete') await sb.from(tbl).delete().eq('id', x.target_id);
       if (act === 'ban') {
@@ -3041,6 +3046,104 @@
       showToast(on ? 'أُلغي الحظر' : 'لن يستطيع مراسلتك'); renderProfile();
     }
 
+    /* ===== المحادثات ===== */
+    var curChat = null, chatName = '';
+    const safeId = (v) => String(v || '').replace(/[^\w-]/g, '');
+    async function pullMessages() {
+      if (!sb || !user) return;
+      const { data } = await sb.from('messages').select('*').order('created_at', { ascending: false });
+      if (data) jset(MSG_KEY, data.map((x) => ({ id: x.id, from: x.from_name, to: x.to_name, fromId: x.from_id, toId: x.to_id, text: x.text, at: x.created_at, read: !!x.read_at })));
+      msgBadge();
+    }
+    function msgBadge() {
+      const btn = document.querySelector('.nav-tabs [data-tab="messages"]');
+      let b = btn.querySelector('.nav-badge');
+      if (!b) { b = document.createElement('span'); b.className = 'nav-badge zero'; btn.appendChild(b); }
+      const n = user ? jget(MSG_KEY, []).filter((m) => m.toId === user.id && !m.read).length : 0;
+      b.textContent = n > 99 ? '99+' : n; b.classList.toggle('zero', !n);
+    }
+    function openChat(id, name) { curChat = id; if (name) chatName = name; switchTab('messages'); renderChats(); }
+    function closeChat() { curChat = null; renderChats(); }
+    async function renderChats() {
+      const box = document.getElementById('msg-list'), card = document.querySelector('#tab-messages > .card');
+      card.style.display = curChat ? 'none' : '';
+      if (!user) { box.innerHTML = '<div class="card"><p>سجّلي الدخول لرؤية رسائلك.</p></div>'; return; }
+      document.getElementById('me-line').textContent = '';
+      const all = jget(MSG_KEY, []), other = (m) => m.fromId === user.id ? m.toId : m.fromId;
+      if (!curChat) {
+        box.dataset.chat = '';
+        const chats = new Map();
+        all.forEach((m) => { const k = other(m), c = chats.get(k) || { last: m, n: 0 }; if (m.toId === user.id && !m.read) c.n++; chats.set(k, c); });
+        box.innerHTML = [...chats].map(([k, c]) => `<div class="sw-row" style="cursor:pointer" data-n="${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}" onclick="openChat('${k}', this.dataset.n)"><div><strong>${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}</strong><div class="st-meta">${escapeHtml(c.last.text.slice(0, 60))}</div></div>${c.n ? `<span class="badge">${c.n} جديدة</span>` : ''}</div>`).join('') || '<div class="card"><p>لا توجد رسائل.</p></div>';
+        return;
+      }
+      if (box.dataset.chat !== curChat) {
+        box.dataset.chat = curChat; box.dataset.count = '';
+        box.innerHTML = `<div class="card"><p><button class="btn" onclick="closeChat()">→ رجوع</button> <strong>${escapeHtml(chatName)}</strong></p><div id="chat-body" style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0"></div><input type="text" id="chat-text" placeholder="اكتب رسالة" /><button class="btn btn-gold" onclick="sendChat()">إرسال</button></div>`;
+      }
+      const list = all.filter((m) => other(m) === curChat).reverse(), body = document.getElementById('chat-body');
+      body.innerHTML = list.map((m) => { const me = m.fromId === user.id; return `<div style="align-self:${me ? 'flex-start' : 'flex-end'};max-width:80%;background:var(--bg-card);border:1px solid ${me ? 'var(--gold)' : 'var(--border-ornate)'};border-radius:12px;padding:6px 12px"><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(m.text)}</div><span class="st-meta">${fmt(m.at)}</span>${me ? '' : ` <a href="#" class="st-meta" onclick="event.preventDefault();reportIt('message','${safeId(m.id)}')">إبلاغ</a>`}</div>`; }).join('');
+      if (box.dataset.count !== String(list.length)) { box.dataset.count = list.length; body.scrollTop = body.scrollHeight; }
+      if (document.getElementById('tab-messages').classList.contains('active') && list.some((m) => m.toId === user.id && !m.read)) {
+        const { error } = await sb.rpc('mark_messages_read', { other: curChat });
+        if (!error) { jset(MSG_KEY, jget(MSG_KEY, []).map((m) => m.fromId === curChat ? { ...m, read: true } : m)); msgBadge(); }
+      }
+    }
+    async function sendChat() {
+      const input = document.getElementById('chat-text'), text = input.value.trim(); if (!text || !profile) return;
+      input.value = '';
+      const { error } = await sb.from('messages').insert({ id: 'm' + Date.now(), from_id: user.id, to_id: curChat, from_name: profile.username, to_name: chatName, text });
+      if (error) { input.value = text; return showToast(error.message); }
+      notify('', `رسالة جديدة من ${profile.username}`, curChat, 'tab:messages');
+      await pullMessages(); renderChats();
+    }
+    async function replyTicket(uid) {
+      const { data } = await sb.from('profiles').select('username').eq('id', uid).maybeSingle();
+      if (data) openChat(uid, data.username);
+    }
+    setInterval(async () => { if (user && curChat && !document.hidden && document.getElementById('tab-messages').classList.contains('active')) { await pullMessages(); renderChats(); } }, 6000);
+
+    /* ===== التعليقات مع الردود ===== */
+    var cmCache = {};
+    async function cmPeople(rows) {
+      const ids = [...new Set(rows.map((x) => x.user_id))], p = {};
+      if (ids.length) { const q = await sb.from('profiles').select('id,username,avatar').in('id', ids); (q.data || []).forEach((x) => p[x.id] = x); }
+      return p;
+    }
+    function cmHtml(rows, p) {
+      const one = (x, root) => { const u = p[x.user_id] || {}, id = safeId(x.id); cmCache[id] = { ...x, root };
+        return `<div style="border-bottom:1px solid #8884;padding:6px 0${x.parent_id ? ';margin-inline-start:28px' : ''}">${avatarHtml(u.avatar, u.username, 26)} <strong>${linkName(x.user_id, u.username || '؟')}</strong>${vb(x.user_id)} <span style="font-size:.75rem">${stAgo(x.created_at)}</span><p style="margin:2px 0">${escapeHtml(x.text)}</p>
+          <button type="button" class="btn" onclick="replyBox('${id}')">رد</button> ${user && user.id !== x.user_id ? `<button type="button" class="btn" onclick="reportIt('comment','${id}')">إبلاغ</button>` : ''} ${user && (user.id === x.user_id || ownerUnlocked) ? `<button type="button" class="btn btn-reject" onclick="removeComment('${id}')">حذف</button>` : ''}<div id="rp-${id}"></div></div>`; };
+      return rows.filter((x) => !x.parent_id).map((r) => one(r, r.id) + rows.filter((x) => x.parent_id === r.id).map((x) => one(x, r.id)).join('')).join('');
+    }
+    async function loadComments() {
+      const box = document.getElementById('comments-list');
+      if (!sb || !currentWorkId) { box.innerHTML = ''; return; }
+      const wid = currentWorkId, ch = readerIdx;
+      const { data } = await sb.from('comments').select('*').eq('work_id', wid).eq('chapter', ch).is('para', null).order('created_at');
+      const p = await cmPeople(data || []);
+      if (wid !== currentWorkId || ch !== readerIdx) return;
+      box.innerHTML = cmHtml(data || [], p) || '<p>لا تعليقات بعد، كوني أول من يعلّق.</p>';
+    }
+    function renderParaPanel(i) {
+      const pc = document.getElementById('pc' + i); if (!pc) return;
+      const p = {}; Object.keys(paraNames).forEach((k) => p[k] = { username: paraNames[k], avatar: paraAv[k] });
+      pc.innerHTML = (cmHtml(paraData[i] || [], p) || '<p>لا تعليقات على هذه الفقرة بعد.</p>') + `<textarea id="pc-text-${i}" maxlength="500" placeholder="علّقي على هذه الفقرة..."></textarea><button class="btn btn-gold" type="button" onclick="postParaComment(${i})">إرسال</button>`;
+    }
+    function replyBox(id) {
+      if (!user) { showToast('سجّلي الدخول للرد'); return switchTab('auth'); }
+      const b = document.getElementById('rp-' + id);
+      b.innerHTML = b.innerHTML ? '' : `<input type="text" id="rt-${id}" maxlength="500" placeholder="اكتبي ردك" /><button type="button" class="btn btn-gold" onclick="sendReply('${id}')">إرسال الرد</button>`;
+    }
+    async function sendReply(id) {
+      const c = cmCache[id], t = document.getElementById('rt-' + id).value.trim(); if (!c || !t) return;
+      const { error } = await sb.from('comments').insert({ id: 'c' + Date.now(), work_id: c.work_id, chapter: c.chapter, para: c.para, parent_id: c.root, user_id: user.id, text: t });
+      if (error) return showToast(error.message);
+      if (c.user_id !== user.id) notify('', `${profile.username} ردّ على تعليقك`, c.user_id, 'work:' + c.work_id);
+      loadComments(); loadParaComments();
+    }
+    async function removeComment(id) { await sb.from('comments').delete().eq('id', id); loadComments(); loadParaComments(); }
+
     /* ===== حالة العمل ===== */
     function isNovel(w) { return ['رواية', 'قصة قصيرة'].includes(w.workType || w.work_type || 'رواية'); }
     function stBadge(w) { return isNovel(w) ? `<span class="badge">${w.completed ? '✓ مكتملة' : '✎ مستمرة'}</span>` : ''; }
@@ -3096,6 +3199,7 @@
           return true;
         }
       }
+      if (curChat && document.getElementById('tab-messages').classList.contains('active')) { closeChat(); return true; }
       if (formOpen && document.getElementById('tab-writer').classList.contains('active')) {
         if (confirm('الخروج من صفحة القصة؟ ما لم تحفظه سيضيع.')) closeStoryForm();
         return true;
