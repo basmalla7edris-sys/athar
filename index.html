@@ -3033,7 +3033,13 @@
     function renderContinue() {
       const box = document.getElementById('home-continue'), pr = jget(PROG_KEY, {});
       const list = getPublishedWorks().filter((w) => pr[w.id]).sort((a, b) => (pr[b.id].t || 0) - (pr[a.id].t || 0)).slice(0, 3);
-      box.innerHTML = list.length ? '<h2 class="home-h">متابعة القراءة</h2>' + list.map((w) => `<div class="sw-row"><div><strong>${escapeHtml(w.title)}</strong><div class="st-meta">الفصل ${pr[w.id].ch + 1}${w.chapters ? ' من ' + w.chapters : ''}</div></div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">متابعة</button></div>`).join('') : '';
+      const item = (w) => {
+        const total = w.chapters || parseChapters(w.content).length || 1, at = Math.min(pr[w.id].ch + 1, total);
+        return `<div class="hitem" onclick="openApprovedWork(${jsArg(w.id)})" title="${escapeHtml(w.title)}">
+          <div class="hcover${w.cover ? '' : ' empty'}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : `<span>${escapeHtml(w.title)}</span>`}</div>
+          <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">الفصل ${at} من ${total}</div></div>`;
+      };
+      box.innerHTML = list.length ? '<h2 class="home-h">متابعة القراءة</h2><div class="hrow">' + list.map(item).join('') + '</div>' : '';
     }
     async function toggleBlock(id) {
       const on = myBlocks.has(id);
