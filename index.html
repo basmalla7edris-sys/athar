@@ -993,12 +993,12 @@
       <section id="tab-status" class="section">
         <div class="card"><h2>الحالات</h2>
           <p>تختفي بعد 24 ساعة، ويراها من يتابعونك فقط.</p>
-          <textarea id="st-text" maxlength="280" placeholder="اكتبي حالتك..."></textarea>
           <div style="margin-bottom:10px">
             <button type="button" class="btn" onclick="document.getElementById('st-file').click()">📷 إضافة صورة</button>
             <input type="file" id="st-file" accept="image/*" style="display:none" />
             <div id="st-preview" style="display:none;margin-top:10px"><img id="st-preview-img" alt="" style="max-width:100%;max-height:240px;border-radius:10px;display:block;margin-bottom:6px" /><button type="button" class="btn btn-reject" onclick="clearStImage()">إزالة الصورة</button></div>
           </div>
+          <textarea id="st-text" maxlength="280" placeholder="اكتبي حالتك..."></textarea>
           <div id="st-colors"></div>
           <button id="st-post" class="btn btn-gold">نشر الحالة</button>
         </div>
