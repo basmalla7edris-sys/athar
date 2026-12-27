@@ -461,6 +461,8 @@
     /* زر الثلاث نقاط: أعلى يسار الغلاف، وقائمته على يمينه */
     .pf-hero .pf-menu { position: absolute; top: 10px; left: 12px; z-index: 30; }
     .pf-hero .pf-menu > div { top: 0; left: calc(100% + 8px); right: auto; }
+    .st-ring { display: inline-flex; padding: 3px; border: 3px solid #25d366; border-radius: 50%; cursor: pointer; }
+    .st-ring.seen { border-color: #8886; }
   </style>
 </head>
 <body>
@@ -634,6 +636,15 @@
 <li>نستخدم العلامات المائية ووسائل الحد من النسخ لحماية الأعمال، لكننا لا نستطيع ضمان الحماية الكاملة بنسبة 100% على الإنترنت.</li>
 </ul>
 <p><strong>إبداعك ملكك، ونسبته إليك حقك.</strong> 🖋️</p>
+<h3>🔍 البصمة الرقمية وفاحص البصمة</h3>
+<p>لمساعدة الكُتّاب على حماية أعمالهم، يضيف أثر إلى نصوص الفصول عند عرضها <strong>بصمة رقمية غير مرئية</strong>، لا تغيّر شكل النص ولا تؤثر على القراءة.</p>
+<ul>
+<li>تحمل البصمة اسم المنصة وعنوان العمل واسم الكاتب فقط، <strong>ولا تحتوي على أي بيانات عن القارئ</strong>.</li>
+<li>إذا وجدت نصًا تشك في أنه منقول من أثر، الصقه في <strong>«فاحص البصمة»</strong> من الإعدادات ⚙️، ثم اضغط «فحص البصمة الرقمية».</li>
+<li>إذا وُجدت البصمة ظهرت لك بيانات العمل الأصلي.</li>
+<li>الفاحص أداة مساعدة وليس دليلًا قاطعًا، وعدم ظهور البصمة لا يعني أن النص أصلي.</li>
+<li>عند الاشتباه في سرقة أدبية، تواصل معنا من قسم <strong>«تواصل معنا»</strong> مع إرسال رابط النص المنقول واسم العمل الأصلي، وستراجع الإدارة الحالة قبل اتخاذ أي إجراء.</li>
+</ul>
 <hr />
 <h2>🔍 رابعًا: مراجعة الأعمال والمنشورات</h2>
 <p>حرصًا على جودة المحتوى والالتزام بقواعد المجتمع، تخضع المنشورات لعملية مراجعة قبل ظهورها.</p>
@@ -1751,11 +1762,11 @@
         sb.from('status_views').select('status_id').eq('viewer_id', user.id)]);
       stSeen = new Set((v.data || []).map((x) => x.status_id));
       stGroups = {}; (r.data || []).forEach((x) => (stGroups[x.user_id] = stGroups[x.user_id] || []).push(x));
-      const ids = Object.keys(stGroups), names = {};
-      if (ids.length) { const q = await sb.from('profiles').select('id,username').in('id', ids); (q.data || []).forEach((x) => names[x.id] = x.username); }
+      const ids = Object.keys(stGroups), names = {}, avs = {};
+      if (ids.length) { const q = await sb.from('profiles').select('id,username,avatar').in('id', ids); (q.data || []).forEach((x) => { names[x.id] = x.username; avs[x.id] = x.avatar; }); }
       const unseen = (id) => stGroups[id].some((x) => !stSeen.has(x.id) && x.user_id !== user.id);
       ids.sort((a, b) => (a === user.id ? -1 : b === user.id ? 1 : unseen(b) - unseen(a)));
-      strip.innerHTML = ids.length ? '<div class="card">' + ids.map((id) => `<button class="btn ${unseen(id) ? 'btn-gold' : ''}" onclick="viewStatus('${id}')">${unseen(id) ? '● ' : ''}${id === user.id ? 'حالتي' : escapeHtml(names[id] || '؟')}${id === user.id ? '' : vb(id)} (${stGroups[id].length})</button>`).join(' ') + '</div>'
+      strip.innerHTML = ids.length ? '<div class="card" style="display:flex;gap:14px;flex-wrap:wrap">' + ids.map((id) => `<div style="text-align:center;cursor:pointer" onclick="viewStatus('${id}')"><span class="st-ring ${unseen(id) || id === user.id ? '' : 'seen'}">${avatarHtml(id === user.id ? profile && profile.avatar : avs[id], id === user.id ? profile && profile.username : names[id], 56)}</span><div class="st-meta">${id === user.id ? 'حالتي' : escapeHtml(names[id] || '؟') + vb(id)}</div></div>`).join('') + '</div>'
         : '<div class="card"><p>لا حالات حالياً. تابعي أعضاء لترين حالاتهم.</p></div>';
     }
     function viewStatus(uid) { stList = stGroups[uid] || []; stIdx = 0; showSt(); }
@@ -1766,8 +1777,10 @@
       if (mine) {
         const r = await sb.from('status_views').select('viewer_id').eq('status_id', s.id), ids = (r.data || []).map((x) => x.viewer_id); let nm = [];
         if (ids.length) { const q = await sb.from('profiles').select('username').in('id', ids); nm = (q.data || []).map((x) => x.username); }
-        extra = `<p>شاهدها: ${nm.length ? nm.map(escapeHtml).join('، ') : 'لا أحد بعد'}</p><button class="btn btn-reject" onclick="delSt('${s.id}')">حذف</button>`;
-      } else { sb.from('status_views').insert({ status_id: s.id, viewer_id: user.id }); extra = `<button class="btn" onclick="reportIt('status','${s.id}')">إبلاغ</button>`; }
+        setTimeout(() => paintStatusLike(s.id, true), 0); extra = `<div id="st-like"></div><p>شاهدها: ${nm.length ? nm.map(escapeHtml).join('، ') : 'لا أحد بعد'}</p><button class="btn btn-reject" onclick="delSt('${s.id}')">حذف</button>`;
+      } else { sb.from('status_views').insert({ status_id: s.id, viewer_id: user.id }); ringMap[s.user_id] = stList.some((x, n) => n > stIdx && !stSeen.has(x.id)); stSeen.add(s.id);
+        setTimeout(() => paintStatusLike(s.id, false), 0);
+        extra = `<div id="st-like" style="margin-bottom:8px"></div><div style="display:flex;gap:6px;margin-bottom:8px"><input type="text" id="st-reply" maxlength="300" placeholder="رد على الحالة..." style="margin:0" /><button class="btn btn-gold" onclick="replyStatus()">إرسال</button></div><button class="btn" onclick="reportIt('status','${s.id}')">إبلاغ</button>`; }
       v.style.display = 'flex';
       v.style.cssText += `;background:${s.bg};color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:20px;text-align:center`;
       v.innerHTML = `<div style="width:100%;display:flex;justify-content:space-between"><span>${stAgo(s.created_at)} (${stIdx + 1}/${stList.length})</span><button class="btn" onclick="stIdx=stList.length;showSt()">إغلاق ✕</button></div>
@@ -2646,7 +2659,7 @@
       const fBtn = (!mine && user) ? `<button class="pf-follow ${isF ? 'on' : ''}" onclick="toggleFollow('${viewing}', ${isF})">${isF ? '✓ تتابعه' : '＋ متابعة'}</button>` : '';
       box.innerHTML = `<div class="pf-hero" style="background-image:${heroBg}">
           <div class="pf-top">${mine ? '<button class="btn pf-camera" onclick="pickBanner()">📷 الغلاف</button>' : '<span></span>'}${menu}</div>
-          <span class="pf-av">${avatarHtml(p.avatar, p.username, 96)}</span>
+          ${ringed(viewing, `<span class="pf-av">${avatarHtml(p.avatar, p.username, 96)}</span>`)}
           <h2>${name}${vb(viewing)}</h2><div class="pf-handle">@${name}</div>
           ${fBtn}
           <div class="pf-stats"><span onclick="setProfTab('about')"><b>${works.length}</b>أعمال</span><span onclick="setProfTab('followers')"><b>${followers.length}</b>متابِعون</span><span onclick="setProfTab('following')"><b>${following.length}</b>يتابع</span></div>${p.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}
@@ -3015,7 +3028,7 @@
         const full = { ...old, ...w, content };
         if (await offPut(full)) { offList = [...offList.filter((x) => x.id !== w.id), full]; offFresh.add(key); }
       }
-      if (user) { const b = await sb.from('blocks').select('blocked_id'); myBlocks = new Set((b.data || []).map((x) => x.blocked_id)); }
+      if (user) { const b = await sb.from('blocks').select('blocked_id'); myBlocks = new Set((b.data || []).map((x) => x.blocked_id)); await loadRings(); }
     }
     let openSeq = 0;
     async function openApprovedWork(id) {
@@ -3074,7 +3087,7 @@
         box.dataset.chat = '';
         const chats = new Map();
         all.forEach((m) => { const k = other(m), c = chats.get(k) || { last: m, n: 0 }; if (m.toId === user.id && !m.read) c.n++; chats.set(k, c); });
-        box.innerHTML = [...chats].map(([k, c]) => `<div class="sw-row" style="cursor:pointer" data-n="${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}" onclick="openChat('${k}', this.dataset.n)"><div><strong>${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}</strong><div class="st-meta">${escapeHtml(c.last.text.slice(0, 60))}</div></div>${c.n ? `<span class="badge">${c.n} جديدة</span>` : ''}</div>`).join('') || '<div class="card"><p>لا توجد رسائل.</p></div>';
+        box.innerHTML = [...chats].map(([k, c]) => `<div class="sw-row" style="cursor:pointer;justify-content:flex-start;align-items:center" data-n="${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}" onclick="openChat('${k}', this.dataset.n)">${ringed(k, avatarHtml(null, c.last.fromId === user.id ? c.last.to : c.last.from, 40))}<div><strong>${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}</strong><div class="st-meta">${escapeHtml(c.last.text.slice(0, 60))}</div></div>${c.n ? `<span class="badge">${c.n} جديدة</span>` : ''}</div>`).join('') || '<div class="card"><p>لا توجد رسائل.</p></div>';
         return;
       }
       if (box.dataset.chat !== curChat) {
@@ -3113,7 +3126,8 @@
     function cmHtml(rows, p) {
       const one = (x, root) => { const u = p[x.user_id] || {}, id = safeId(x.id); cmCache[id] = { ...x, root };
         return `<div style="border-bottom:1px solid #8884;padding:6px 0${x.parent_id ? ';margin-inline-start:28px' : ''}">${avatarHtml(u.avatar, u.username, 26)} <strong>${linkName(x.user_id, u.username || '؟')}</strong>${vb(x.user_id)} <span style="font-size:.75rem">${stAgo(x.created_at)}</span><p style="margin:2px 0">${escapeHtml(x.text)}</p>
-          <button type="button" class="btn" onclick="replyBox('${id}')">رد</button> ${user && user.id !== x.user_id ? `<button type="button" class="btn" onclick="reportIt('comment','${id}')">إبلاغ</button>` : ''} ${user && (user.id === x.user_id || ownerUnlocked) ? `<button type="button" class="btn btn-reject" onclick="removeComment('${id}')">حذف</button>` : ''}<div id="rp-${id}"></div></div>`; };
+          <button type="button" class="btn" id="cl-${id}" onclick="likeComment('${id}')">♡</button> <button type="button" class="btn" onclick="replyBox('${id}')">رد</button> ${user && user.id !== x.user_id ? `<button type="button" class="btn" onclick="reportIt('comment','${id}')">إبلاغ</button>` : ''} ${user && (user.id === x.user_id || ownerUnlocked) ? `<button type="button" class="btn btn-reject" onclick="removeComment('${id}')">حذف</button>` : ''}<div id="rp-${id}"></div></div>`; };
+      setTimeout(() => paintLikes(rows.map((x) => safeId(x.id))), 0);
       return rows.filter((x) => !x.parent_id).map((r) => one(r, r.id) + rows.filter((x) => x.parent_id === r.id).map((x) => one(x, r.id)).join('')).join('');
     }
     async function loadComments() {
@@ -3143,6 +3157,73 @@
       loadComments(); loadParaComments();
     }
     async function removeComment(id) { await sb.from('comments').delete().eq('id', id); loadComments(); loadParaComments(); }
+
+    /* ===== دائرة الحالة والرد عليها ===== */
+    var ringMap = {};
+    async function loadRings() {
+      if (!user) return;
+      const [r, v] = await Promise.all([
+        sb.from('statuses').select('id,user_id').gt('created_at', new Date(Date.now() - 864e5).toISOString()),
+        sb.from('status_views').select('status_id').eq('viewer_id', user.id)]);
+      const seen = new Set((v.data || []).map((x) => x.status_id));
+      ringMap = {};
+      (r.data || []).forEach((x) => { ringMap[x.user_id] = ringMap[x.user_id] || x.user_id === user.id || !seen.has(x.id); });
+    }
+    function ringed(id, html) {
+      return id in ringMap ? `<span class="st-ring ${ringMap[id] ? '' : 'seen'}" title="عرض الحالة" onclick="event.stopPropagation();openStatusOf('${safeId(id)}')">${html}</span>` : html;
+    }
+    async function openStatusOf(uid) {
+      const [r, v] = await Promise.all([
+        sb.from('statuses').select('*').eq('user_id', uid).gt('created_at', new Date(Date.now() - 864e5).toISOString()).order('created_at'),
+        sb.from('status_views').select('status_id').eq('viewer_id', user.id)]);
+      if (!(r.data || []).length) return showToast('انتهت هذه الحالة');
+      stSeen = new Set((v.data || []).map((x) => x.status_id)); stGroups[uid] = r.data; viewStatus(uid);
+    }
+    async function replyStatus() {
+      const st = stList[stIdx], input = document.getElementById('st-reply'), t = input.value.trim();
+      if (!st || !t || !profile) return;
+      const p = await sb.from('profiles').select('username').eq('id', st.user_id).maybeSingle(); if (!p.data) return;
+      const quote = (st.image ? '📷 ' : '') + (st.text === '📷' ? 'صورة' : st.text.slice(0, 80));
+      const { error } = await sb.from('messages').insert({ id: 'm' + Date.now(), from_id: user.id, to_id: st.user_id, from_name: profile.username, to_name: p.data.username, text: `↩️ رد على حالة: «${quote}»\n${t}` });
+      if (error) return showToast(error.message);
+      input.value = ''; showToast('أُرسل الرد إلى المحادثة');
+      notify('', `${profile.username} ردّ على حالتك`, st.user_id, 'tab:messages'); pullMessages();
+    }
+
+    /* ===== الإعجاب بالتعليقات والحالات ===== */
+    var cl = {};
+    function drawLike(id) {
+      const b = document.getElementById('cl-' + id), v = cl[id]; if (!b) return;
+      b.textContent = `${v && v.mine ? '♥' : '♡'}${v && v.n ? ' ' + v.n : ''}`;
+    }
+    async function paintLikes(ids) {
+      if (!ids.length) return;
+      const { data, error } = await sb.from('comment_likes').select('comment_id,user_id').in('comment_id', ids); if (error) return;
+      ids.forEach((id) => { const l = data.filter((x) => x.comment_id === id); cl[id] = { n: l.length, mine: !!user && l.some((x) => x.user_id === user.id) }; drawLike(id); });
+    }
+    async function likeComment(id) {
+      if (!user) { showToast('سجّلي الدخول للإعجاب'); return switchTab('auth'); }
+      const v = cl[id] || { n: 0, mine: false }, c = cmCache[id];
+      const { error } = v.mine ? await sb.from('comment_likes').delete().eq('comment_id', id).eq('user_id', user.id) : await sb.from('comment_likes').insert({ comment_id: id, user_id: user.id });
+      if (error) return showToast(error.message);
+      cl[id] = { n: v.n + (v.mine ? -1 : 1), mine: !v.mine }; drawLike(id);
+      if (!v.mine && c && c.user_id !== user.id) notify('', `${profile.username} أعجبه تعليقك`, c.user_id, 'work:' + c.work_id);
+    }
+    async function paintStatusLike(id, mine) {
+      const { data, error } = await sb.from('status_likes').select('user_id').eq('status_id', id); if (error) return;
+      let names = [];
+      if (mine && data.length) { const q = await sb.from('profiles').select('username').in('id', data.map((x) => x.user_id)); names = (q.data || []).map((x) => x.username); }
+      const box = document.getElementById('st-like'), cur = stList[stIdx]; if (!box || !cur || cur.id !== id) return;
+      if (mine) box.textContent = names.length ? `♥ ${names.length}: ${names.join('، ')}` : '♡ لا إعجابات بعد';
+      else { const on = data.some((x) => x.user_id === user.id); box.innerHTML = `<button class="btn" onclick="likeStatus(${on})">${on ? '♥ أعجبني' : '♡ إعجاب'}</button>`; }
+    }
+    async function likeStatus(on) {
+      const st = stList[stIdx]; if (!st) return;
+      const { error } = on ? await sb.from('status_likes').delete().eq('status_id', st.id).eq('user_id', user.id) : await sb.from('status_likes').insert({ status_id: st.id, user_id: user.id });
+      if (error) return showToast(error.message);
+      if (!on) notify('', `${profile.username} أعجبته حالتك`, st.user_id, 'tab:status');
+      paintStatusLike(st.id, false);
+    }
 
     /* ===== حالة العمل ===== */
     function isNovel(w) { return ['رواية', 'قصة قصيرة'].includes(w.workType || w.work_type || 'رواية'); }
