@@ -438,15 +438,27 @@
     .contact-link { text-align: center; margin: 28px 0 0; font-size: .8rem; }
     .contact-link a { color: var(--silver-muted); text-decoration: underline; cursor: pointer; }
     .contact-link + footer { margin-top: 8px; }
+    .legal-body { line-height: 2; font-size: 1rem; }
+    .legal-body h1 { text-align: center; color: var(--gold); margin: 10px 0 14px; }
+    .legal-body h2 { margin: 26px 0 8px; color: var(--gold); }
+    .legal-body h3 { margin: 18px 0 6px; }
+    .legal-body ul, .legal-body ol { padding-inline-start: 22px; margin: 6px 0 10px; }
+    .legal-body li { margin: 4px 0; }
+    .legal-body hr { border: none; border-top: 1px solid var(--border-ornate); margin: 20px 0; }
+    body .pf-hero { position: relative; border-radius: 14px; padding: 10px 12px 18px; text-align: center; color: #fff; background-size: cover; background-position: center; min-height: 300px; }
+    .pf-top { display: flex; justify-content: space-between; align-items: flex-start; min-height: 40px; }
+    .pf-hero .pf-menu summary { background: rgba(0, 0, 0, .5); color: #fff; border: none; border-radius: 50%; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+    .pf-hero h2, .pf-hero .pf-handle, .pf-hero .pf-stats { color: #fff; text-shadow: 0 1px 5px rgba(0, 0, 0, .8); }
+    .pf-hero .pf-av { border-color: rgba(255, 255, 255, .85); background: transparent; }
+    .pf-hero .pf-stats span { cursor: pointer; }
+    .pf-follow { display: block; margin: 12px auto 6px; min-width: 210px; padding: 11px 26px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .55); background: var(--btn-gold-bg); color: var(--btn-gold-text); font-weight: 700; font-size: 1rem; cursor: pointer; font-family: inherit; }
+    .pf-follow.on { background: #2fa89a; color: #fff; border-color: #4cc3b4; }
+    #settings-modal, #contact-modal { overflow-y: auto; align-items: flex-start !important; }
+    #settings-modal > .card, #contact-modal > .card { margin: auto !important; }
+    #reader-size { accent-color: var(--gold); }
     #tab-reader > .card { border: none; background: transparent; box-shadow: none; padding: 4px 0; }
     #tab-reader .reader-stage { border: none; background: transparent; box-shadow: none; border-radius: 0; padding: 8px 2px; }
     /* زر الثلاث نقاط: أعلى يسار الغلاف، وقائمته على يمينه */
-    .pf-hero { position: relative; margin-top: 12px; border-radius: 14px; padding: 56px 12px 16px; text-align: center; background-size: cover; background-position: center; }
-    .pf-hero h2, .pf-hero .pf-handle, .pf-hero .pf-stats, .pf-hero p { color: #fff; text-shadow: 0 1px 5px rgba(0,0,0,.8); }
-    .pf-hero h2 { margin: 6px 0 0; }
-    .pf-hero .pf-menu summary { background: rgba(0,0,0,.5); color: #fff; }
-    .pf-follow { display: block; margin: 12px auto 6px; min-width: 210px; padding: 11px 26px; border-radius: 8px; border: 1px solid rgba(255,255,255,.55); background: #3b291e; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-    .pf-follow.on { background: #2fa89a; border-color: #4cc3b4; }
     .pf-hero .pf-menu { position: absolute; top: 10px; left: 12px; z-index: 30; }
     .pf-hero .pf-menu > div { top: 0; left: calc(100% + 8px); right: auto; }
   </style>
@@ -567,6 +579,174 @@
         </div>
       </div>
 
+      <div id="legal-modal" style="display:none;position:fixed;inset:0;z-index:10001;background:var(--bg-deep);overflow:auto;padding:16px">
+        <div style="max-width:760px;margin:0 auto">
+          <p style="text-align:center"><button class="btn btn-gold" type="button" onclick="closeLegal()">إغلاق</button></p>
+          <div id="legal-body" class="legal-body"></div>
+          <p style="text-align:center;margin-top:24px"><button class="btn btn-gold" type="button" onclick="closeLegal()">إغلاق</button></p>
+        </div>
+      </div>
+      <template id="tpl-policy"><h1>📜 سياسة الاستخدام وقواعد مجتمع أثر</h1>
+<p>أهلًا بك في <strong>أثر!</strong> 🦜📖</p>
+<p>أثر ليس مجرد موقع للقراءة والكتابة، بل بيت يجمع الكُتّاب والقرّاء ومحبي الحكايات. وكما لكل بيت قواعد تحافظ على جماله، فإننا نرجو منك الالتزام بالقواعد التالية لتظل بيئتنا آمنة، محترمة، وممتعة للجميع.</p>
+<hr />
+<h2>🤝 أولًا: الاحترام أولًا</h2>
+<p>نؤمن بأن اختلاف الآراء لا يعني اختلاف الأخلاق، ولذلك نرجو من جميع الأعضاء الالتزام بما يلي:</p>
+<ul>
+<li>يُمنع السب أو الشتم أو التنمر أو السخرية من أي عضو.</li>
+<li>يُمنع خطاب الكراهية أو التحريض ضد أي شخص بسبب دينه أو جنسه أو بلده أو لونه.</li>
+<li>نرحب بالنقد البنّاء، ونرفض الإساءة الشخصية.</li>
+</ul>
+<p><strong>مثال:</strong></p>
+<ul>
+<li>«الفصل كان بطيئًا بعض الشيء» نقد مقبول.</li>
+<li>«أنت كاتب فاشل» إساءة مرفوضة.</li>
+</ul>
+<p>تذكّر أن خلف كل حساب إنسانًا يستحق الاحترام. 🙅</p>
+<hr />
+<h2>🧼 ثانيًا: نظافة المحتوى والفصول</h2>
+<p>نريد لأثر أن يكون مكانًا مناسبًا للقراءة من مختلف الأعمار، ولذلك تخضع جميع المنشورات للقواعد التالية:</p>
+<ul>
+<li>يُمنع استخدام الألفاظ النابية والسباب في الفصول والتعليقات والرسائل والحالات، حتى إن جاءت على لسان إحدى الشخصيات داخل القصة.</li>
+<li>يشمل المنع الكلمات المكتوبة بصورة ناقصة أو باستخدام الرموز والحروف البديلة للتحايل على القواعد.</li>
+<li>يُمنع نشر الإيحاءات الجنسية أو المشاهد الغرامية الفاضحة، سواء كانت مباشرة أو غير مباشرة.</li>
+<li>لا يسمح الموقع بنشر محتوى مخصص للبالغين، ويجب أن تكون جميع الأعمال مناسبة لعامة القرّاء.</li>
+<li>يُمنع نشر أي محتوى يشجع على إيذاء النفس أو الانتحار أو تعاطي المخدرات أو ممارسة العنف الحقيقي.</li>
+</ul>
+<p><strong>التصنيفات العمرية:</strong></p>
+<p>يمكن استخدام تصنيف +16 للإشارة إلى الأعمال ذات الطابع الدرامي الثقيل، لكنه لا يمنح استثناءً من قواعد المحتوى السابقة.</p>
+<hr />
+<h2>✍️ ثالثًا: حقوق الملكية الفكرية</h2>
+<p>نحترم إبداع كل كاتب، ونؤمن بأن لكل حكاية صاحبًا يستحق أن يُنسب إليه عمله.</p>
+<ul>
+<li>جميع الأعمال المنشورة تظل ملكًا لأصحابها، ولا يمتلك الموقع حق بيعها أو التصرف فيها.</li>
+<li>يقتصر دور أثر على إتاحة الأعمال للقرّاء وعرضها داخل المنصة.</li>
+<li>يُمنع نشر أعمال الآخرين أو إعادة تقديمها على أنها أعمال شخصية.</li>
+<li>تُعد السرقة الأدبية وانتحال الملكية الفكرية مخالفات جسيمة قد تؤدي إلى حذف العمل والحظر من النشر.</li>
+<li>نستخدم العلامات المائية ووسائل الحد من النسخ لحماية الأعمال، لكننا لا نستطيع ضمان الحماية الكاملة بنسبة 100% على الإنترنت.</li>
+</ul>
+<p><strong>إبداعك ملكك، ونسبته إليك حقك.</strong> 🖋️</p>
+<hr />
+<h2>🔍 رابعًا: مراجعة الأعمال والمنشورات</h2>
+<p>حرصًا على جودة المحتوى والالتزام بقواعد المجتمع، تخضع المنشورات لعملية مراجعة قبل ظهورها.</p>
+<ul>
+<li>تمر الأعمال الجديدة والفصول والتعديلات بمراجعة المالكة قبل نشرها.</li>
+<li>قد يستغرق ظهور المحتوى بعض الوقت، فلا تقلق إذا لم يظهر فور إرساله.</li>
+<li>يحصل الكُتّاب الموثوقون على علامة ✓ البنفسجية، التي تتيح نشر أعمالهم مباشرة دون انتظار المراجعة المسبقة.</li>
+<li>لا تعفي علامة الثقة صاحبها من الالتزام بالقواعد.</li>
+<li>يحق للمالكة سحب علامة الثقة عند إساءة استخدامها أو تكرار المخالفات.</li>
+</ul>
+<hr />
+<h2>🚫 خامسًا: الحظر من النشر</h2>
+<h3>ما المقصود بالحظر من النشر؟</h3>
+<p>هو إجراء يُتخذ بحق العضو المخالف، ويترتب عليه منعه مؤقتًا أو دائمًا من استخدام خصائص النشر والتفاعل في الموقع.</p>
+<p>عند الحظر، لا يستطيع العضو:</p>
+<ul>
+<li>نشر القصص أو الفصول أو التعديلات.</li>
+<li>نشر الحالات أو التعليقات.</li>
+<li>إرسال الرسائل الخاصة.</li>
+<li>رفع الصور أو نشر محتوى جديد.</li>
+</ul>
+<p>ومع ذلك، يظل بإمكانه قراءة الأعمال وتصفح الموقع والتواصل مع إدارة أثر.</p>
+<h3>ما المخالفات التي قد تؤدي إلى الحظر؟</h3>
+<ol>
+<li>استخدام الألفاظ النابية أو نشر الإيحاءات والمحتوى المحظور.</li>
+<li>السرقة الأدبية أو انتحال شخصية عضو آخر.</li>
+<li>التنمر أو الإساءة أو نشر خطاب الكراهية.</li>
+<li>إرسال الرسائل الدعائية المزعجة أو تكرارها بصورة غير مرغوبة (Spam).</li>
+<li>تقديم بلاغات كاذبة بصورة متعمدة.</li>
+<li>محاولة الالتفاف على نظام المراجعة أو التحايل على أنظمة الموقع.</li>
+<li>نشر محتوى يشجع على إيذاء النفس أو الانتحار أو ممارسة العنف.</li>
+</ol>
+<h3>كيف تتجنب الحظر؟</h3>
+<ul>
+<li>اقرأ القواعد جيدًا قبل نشر أي محتوى.</li>
+<li>راجع فصولك ومنشوراتك قبل إرسالها.</li>
+<li>اختر التصنيف العمري المناسب لعملك، ولا تقدّم محتوى مخالفًا تحت تصنيف مضلل.</li>
+<li>انشر أعمالك الأصلية، واذكر المصادر عند الاقتباس.</li>
+<li>تعامل مع الآخرين بأدب، واستخدم زر الإبلاغ بدلًا من الدخول في مشاحنات.</li>
+<li>استجب لتنبيهات المالكة وطلبات تعديل المحتوى.</li>
+<li>لا تستخدم حسابات متعددة للتحايل على قرارات الحظر أو أنظمة الموقع.</li>
+</ul>
+<h3>كيف نتعامل مع المخالفات؟</h3>
+<p>تختلف الإجراءات باختلاف طبيعة المخالفة وتكرارها:</p>
+<ul>
+<li><strong>المخالفة الأولى:</strong> غالبًا ما يبدأ الإجراء بحذف المحتوى المخالف مع إرسال تنبيه للعضو.</li>
+<li><strong>تكرار المخالفة:</strong> قد يؤدي إلى الحظر من النشر.</li>
+<li><strong>المخالفات الجسيمة:</strong> مثل السرقة الأدبية أو نشر محتوى قد يسبب أذى حقيقيًا، قد تؤدي إلى الحظر المباشر دون تنبيه مسبق.</li>
+</ul>
+<h3>هل يمكن الاعتراض على قرار الحظر؟</h3>
+<p>نعم، يمكنك تقديم اعتراض من خلال قسم <strong>«تواصل معنا»</strong>، مع توضيح اسم حسابك وسبب اعتراضك.</p>
+<p>ستتم مراجعة الاعتراض، وقد يُرفع الحظر إذا تبيّن وجود خطأ في القرار أو ظهر التزام واضح بالقواعد.</p>
+<p>ويظل القرار النهائي من اختصاص إدارة أثر.</p>
+<hr />
+<h2>🚩 سادسًا: الإبلاغ عن المخالفات</h2>
+<p>إذا صادفت محتوى مخالفًا أو لاحظت سلوكًا غير لائق، يمكنك الإبلاغ عنه من خلال زر <strong>«إبلاغ»</strong> الموجود على العمل أو الحالة أو حساب العضو.</p>
+<ul>
+<li>راجع المحتوى قبل تقديم البلاغ.</li>
+<li>لا تستخدم خاصية الإبلاغ للإساءة إلى الآخرين أو تصفية الخلافات الشخصية.</li>
+<li>تتولى إدارة أثر مراجعة البلاغات واتخاذ الإجراء المناسب.</li>
+</ul>
+<p>قد لا نُطلعك على تفاصيل الإجراءات المتخذة، حفاظًا على خصوصية جميع الأطراف.</p>
+<hr />
+<h2>🔒 سابعًا: الخصوصية وحماية البيانات</h2>
+<p>نحترم خصوصيتك، ونعمل على جمع المعلومات الضرورية لتشغيل الموقع وتوفير خدماته فقط.</p>
+<h3>ما البيانات التي نحتفظ بها؟</h3>
+<p>قد يحتفظ الموقع بالبيانات التالية:</p>
+<ul>
+<li>البريد الإلكتروني المستخدم في تسجيل الدخول.</li>
+<li>اسم المستخدم والصورة الشخصية والنبذة التي تختار إضافتها.</li>
+<li>القصص والفصول والتعليقات والرسائل التي تنشرها داخل الموقع.</li>
+<li>بعض إعدادات الاستخدام، مثل وضع القراءة وحجم الخط والأعمال المحمّلة.</li>
+</ul>
+<h3>كيف نستخدم بياناتك؟</h3>
+<ul>
+<li>لا نبيع بيانات المستخدمين.</li>
+<li>لا نشارك بياناتك لأغراض الإعلانات.</li>
+<li>تظل الرسائل الخاصة متاحة لك وللطرف الآخر فقط، ولا تتم مراجعتها إلا عند وجود بلاغ جدي يستدعي التحقق من إساءة محتملة.</li>
+<li>نستعين بخدمات خارجية، مثل الاستضافة وقواعد البيانات والخطوط، لتشغيل الموقع وتقديم خدماته.</li>
+</ul>
+<h3>كيف تطلب حذف حسابك أو بياناتك؟</h3>
+<p>إذا رغبت في حذف حسابك أو طلب حذف بياناتك، يمكنك التواصل مع إدارة أثر من خلال قسم <strong>«تواصل معنا»</strong>.</p>
+<hr />
+<h2>👶 ثامنًا: الحد الأدنى للعمر</h2>
+<p>يُسمح باستخدام موقع أثر لمن يبلغون <strong>13 عامًا فأكثر</strong>.</p>
+<p>باستخدامك للموقع، فإنك تقر بأن عمرك يوافق الحد الأدنى المسموح به، وتتعهد بالالتزام بجميع قواعد الاستخدام.</p>
+<hr />
+<h2>🪪 تاسعًا: مسؤولية الحساب</h2>
+<p>كل عضو مسؤول عن حسابه وعن الأنشطة التي تتم من خلاله، ولذلك نرجو الالتزام بما يلي:</p>
+<ul>
+<li>اختر كلمة مرور قوية يصعب تخمينها.</li>
+<li>لا تشارك كلمة مرورك مع أي شخص.</li>
+<li>لا تنتحل اسم مستخدم آخر أو هوية عضو مختلف.</li>
+<li>يمكنك تغيير اسم المستخدم مرة واحدة كل 60 يومًا.</li>
+<li>حافظ على بيانات حسابك، وأبلغ الإدارة إذا لاحظت أي نشاط غير معتاد.</li>
+</ul>
+<hr />
+<h2>🔄 أخيرًا: تحديث السياسات</h2>
+<p>قد تحتاج إدارة أثر إلى تعديل هذه القواعد أو إضافة بنود جديدة مع تطور الموقع وزيادة عدد أعضائه.</p>
+<p>في حال إجراء أي تعديلات جوهرية، سنحرص على إبلاغ المستخدمين بها.</p>
+<p>إذا كان لديك أي استفسار أو واجهت مشكلة، يمكنك التواصل معنا من خلال قسم <strong>«تواصل معنا»</strong>.</p>
+<p><strong>شكرًا لأنك جزء من أثر.</strong></p>
+<p>🦜📖 <em>فكل حكاية تترك أثرًا، وكل قارئ يصنع جزءًا من حكايتنا.</em> ✨</p></template>
+      <template id="tpl-about"><h1>🦜 من نحن</h1>
+<p><strong>أثر</strong> منصة عربية للقصص والروايات، وُلدت لتجمع الكُتّاب والقرّاء في بيت واحد.</p>
+<h2>📖 ماذا نقدّم؟</h2>
+<ul>
+<li>للكاتب: مكان ينشر فيه قصصه وفصوله، ويتابع قراءها وتعليقاتهم، ويجدول فصوله ويحفظ مسوداته.</li>
+<li>للقارئ: مكتبة عربية يتصفحها ويحفظ فيها ما يحب، ويعلّق على الفصول والفقرات، ويتابع كتّابه المفضلين، ويقرأ حتى <strong>بدون إنترنت</strong>.</li>
+<li>للجميع: ملفات شخصية وحالات ورسائل، وأوضاع قراءة وخطوط تناسب عينك.</li>
+</ul>
+<h2>🌿 ما نؤمن به</h2>
+<ul>
+<li><strong>الحكاية أثر يبقى.</strong> ولذلك نحرص على حقوق الكتّاب ونسبة الأعمال إلى أصحابها.</li>
+<li><strong>بيتنا نظيف ومحترم.</strong> نريد مكانًا مناسبًا لعامة القرّاء، بلا ألفاظ نابية ولا إيحاءات.</li>
+<li><strong>المجتمع مسؤولية الجميع.</strong> نراجع الأعمال ونستقبل بلاغاتكم، ونتعامل مع المخالفات بوضوح وعدل.</li>
+</ul>
+<h2>💌 تواصل معنا</h2>
+<p>نحب أن نسمع منك، سواء كان لديك اقتراح أو واجهت مشكلة. اضغط <strong>تواصل معنا</strong> أسفل الصفحة.</p>
+<p>🦜📖 <em>فكل حكاية تترك أثرًا، وكل قارئ يصنع جزءًا من حكايتنا.</em> ✨</p></template>
+
       <div id="ed-preview" style="display:none;position:fixed;inset:0;z-index:10000;background:var(--bg-deep);overflow:auto;padding:16px"><p style="text-align:center"><button class="btn btn-gold" type="button" onclick="document.getElementById('ed-preview').style.display='none'">إغلاق المعاينة</button></p><div id="ed-preview-body" class="chapter-body"></div></div>
 
       <div id="chapter-modal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.55);align-items:flex-start;justify-content:center;padding:16px;overflow:auto">
@@ -664,7 +844,7 @@
                 <label>الوسوم (افصلي بينها بفاصلة، حتى 5)</label>
                 <input type="text" id="tags-input" placeholder="مثال: غموض، حب، مصر" />
                 <label>التصنيف العمري</label>
-                <select id="age-input"><option value="all">للجميع</option><option value="16">+16</option><option value="18">+18 (للبالغين)</option></select>
+                <select id="age-input"><option value="all">للجميع</option><option value="16">+16</option></select>
                 <label>اسم الكاتب أو الكاتبة</label>
                 <input type="text" id="author-input" placeholder="اسمك" required />
                 <label>رمز مرور وضع الكاتب (لفك قفل النسخ لك فقط)</label>
@@ -841,7 +1021,7 @@
         <div id="notes-list"></div>
       </section>
 
-      <p class="contact-link"><a href="#" onclick="event.preventDefault();openContact()">تواصل معنا</a></p>
+      <p class="contact-link"><a href="#" onclick="event.preventDefault();openLegal('policy')">سياستنا</a> &nbsp;•&nbsp; <a href="#" onclick="event.preventDefault();openLegal('about')">من نحن</a> &nbsp;•&nbsp; <a href="#" onclick="event.preventDefault();openContact()">تواصل معنا</a></p>
       <footer>
         منصة <strong>أَثَر (Athar)</strong> — جميع الحقوق محفوظة للكاتب والكاتبة ولمالكة المنصة © ٢٠٢٦
       </footer>
@@ -1076,10 +1256,6 @@
     function openApprovedWork(id) {
       const work = getPublishedWorks().find((item) => item.id === id);
       if (!work) return;
-      if (work.ageRating === '18' && !sessionStorage.getItem('athar_ok18_' + id)) {
-        if (!confirm('تنبيه: هذا العمل يحتوي على محتوى مخصص للبالغين (+18). هل تريدين المتابعة؟')) return;
-        try { sessionStorage.setItem('athar_ok18_' + id, '1'); } catch (e) {}
-      }
       currentWorkId = work.id;
       bumpRead(work.id);
       currentWatermarkAuthor = work.author || 'أَثَر';
@@ -1760,7 +1936,7 @@
       const { data: w } = await sb.from('works').select('*').eq('id', id).eq('user_id', user.id).maybeSingle();
       if (!w) return showToast('تعذّر فتح العمل');
       const f = (i) => document.getElementById(i);
-      f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = w.age_rating || 'all';
+      f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
       f('note-input').value = w.note || ''; f('content-input').value = w.content;
       editingId = id; editingChapters = parseChapters(w.content).length; setEditUI(true); switchTab('writer'); showToast('وضع التعديل: عدّلي ثم اضغطي حفظ التعديلات');
     }
@@ -2009,7 +2185,7 @@
       const { data: w } = await sb.from('works').select('*').eq('id', id).eq('user_id', user.id).maybeSingle();
       if (!w) return showToast('تعذّر فتح العمل');
       const f = (i) => document.getElementById(i);
-      f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = w.age_rating || 'all';
+      f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
       f('tags-input').value = (w.tags || []).join('، '); f('note-input').value = w.note || ''; f('content-input').value = w.content;
       editingId = id; setEditUI(true); openStoryForm(); switchTab('writer'); showToast('عدّلي ثم اضغطي حفظ التعديلات، وسيُرسل للمراجعة قبل نشره');
     }
@@ -2405,8 +2581,8 @@
       const bn = p.banner && AV_OK.test(p.banner) ? `url(${p.banner})` : 'none';
       const person = (id, z) => `<a href="#" onclick="event.preventDefault();openProfile('${id}')" style="text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:8px">${avatarHtml((info[id] || {}).avatar, (info[id] || {}).username, z)} <span>${escapeHtml((info[id] || {}).username || '؟')}</span>${vb(id)}</a>`;
       const menu = mine
-        ? `<details class="pf-menu"><summary>⋯</summary><div><button class="btn" onclick="editBio()">تعديل النبذة</button><button class="btn" onclick="renameMe()">تغيير الاسم</button><button class="btn" onclick="pickAvatar()">تغيير الصورة</button><button class="btn btn-reject" onclick="removeAvatar()">إزالة الصورة</button><button class="btn" onclick="pickBanner()">تغيير الغلاف</button><button class="btn btn-reject" onclick="removeBanner()">إزالة الغلاف</button></div></details>`
-        : (user ? `<details class="pf-menu"><summary>⋯</summary><div><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button>${ownerUnlocked ? `<button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.banned})">${p.banned ? 'رفع الحظر' : 'حظر من النشر'}</button><button class="btn btn-gold" onclick="setTrusted('${viewing}', ${!p.trusted})">${p.trusted ? 'إلغاء كاتب موثوق' : '✓ كاتب موثوق'}</button>` : ''}</div></details>` : '');
+        ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="editBio()">تعديل النبذة</button><button class="btn" onclick="renameMe()">تغيير الاسم</button><button class="btn" onclick="pickAvatar()">تغيير الصورة</button><button class="btn btn-reject" onclick="removeAvatar()">إزالة الصورة</button><button class="btn" onclick="pickBanner()">تغيير الغلاف</button><button class="btn btn-reject" onclick="removeBanner()">إزالة الغلاف</button></div></details>`
+        : (user ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button>${ownerUnlocked ? `<button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.banned})">${p.banned ? 'رفع الحظر' : 'حظر من النشر'}</button><button class="btn btn-gold" onclick="setTrusted('${viewing}', ${!p.trusted})">${p.trusted ? 'إلغاء كاتب موثوق' : '✓ كاتب موثوق'}</button>` : ''}</div></details>` : '');
       const followBtn = (!mine && user) ? `<button class="btn btn-gold" onclick="toggleFollow('${viewing}', ${isF})">${isF ? 'إلغاء المتابعة' : '＋ متابعة'}</button>` : '';
       const tab = (k, t) => `<span class="pf-tab ${profTab === k ? 'on' : ''}" onclick="setProfTab('${k}')">${t}</span>`;
       const joined = p.created_at ? new Date(p.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
@@ -2422,14 +2598,14 @@
       if (profTab === 'about') main = `<div class="card"><h3>قصص بقلم ${name}</h3><p class="st-meta">${works.length} قصة منشورة</p>${wk}</div>${mine ? '<div id="my-stats" class="card"></div>' : ''}${lists}`;
       else if (profTab === 'followers') main = `<div class="card"><h3>المتابعون (${followers.length})</h3>${followers.map((i) => `<p>${person(i, 36)}</p>`).join('') || '<p>لا أحد بعد.</p>'}</div>`;
       else main = `<div class="card"><h3>يتابع (${following.length})</h3>${following.map((i) => `<p>${person(i, 36)}</p>`).join('') || '<p>لا يتابع أحدًا بعد.</p>'}</div>`;
-      const heroBg = (p.banner && AV_OK.test(p.banner)) ? `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.65)), url('${p.banner}')` : 'linear-gradient(135deg, #3a2a1e, #1d140e)';
+      const heroBg = (p.banner && AV_OK.test(p.banner)) ? `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.72)), url('${p.banner}')` : 'linear-gradient(135deg, #3a2a1e, #1d140e)';
       const fBtn = (!mine && user) ? `<button class="pf-follow ${isF ? 'on' : ''}" onclick="toggleFollow('${viewing}', ${isF})">${isF ? '✓ تتابعه' : '＋ متابعة'}</button>` : '';
       box.innerHTML = `<div class="pf-hero" style="background-image:${heroBg}">
-          ${menu}${mine ? '<button class="btn pf-camera" onclick="pickBanner()">📷 الغلاف</button>' : ''}
+          <div class="pf-top">${mine ? '<button class="btn pf-camera" onclick="pickBanner()">📷 الغلاف</button>' : '<span></span>'}${menu}</div>
           <span class="pf-av">${avatarHtml(p.avatar, p.username, 96)}</span>
-          <h2>${name}${vb(viewing)}</h2><div class="pf-handle" dir="ltr">@${name}</div>
+          <h2>${name}${vb(viewing)}</h2><div class="pf-handle">@${name}</div>
           ${fBtn}
-          <div class="pf-stats"><span><b>${works.length}</b>أعمال</span><span><b>${followers.length}</b>متابِعون</span><span><b>${following.length}</b>يتابع</span></div>${p.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}
+          <div class="pf-stats"><span onclick="setProfTab('about')"><b>${works.length}</b>أعمال</span><span onclick="setProfTab('followers')"><b>${followers.length}</b>متابِعون</span><span onclick="setProfTab('following')"><b>${following.length}</b>يتابع</span></div>${p.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}
         </div>
         <div class="pf-tabs">${tab('about', 'عنّي')}${tab('followers', 'المتابعون')}${tab('following', 'يتابع')}</div>
         <div class="pf-body"><div>${side}</div><div>${main}</div></div>`;
@@ -2710,7 +2886,7 @@
             ${ok ? `<details class="sw-menu"><summary class="btn btn-gold">واصل الكتابة ⌄</summary><div><button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل جديد</button><button class="btn" onclick="startEdit('${x.id}')">تعديل بيانات القصة</button></div></details>` : ''}
             <button class="btn" onclick="toggleStats('${x.id}')">الإحصائيات</button>
             ${ok ? `<button class="btn" onclick="shareWork('${x.id}')">شارك</button>` : ''}
-            <details class="pf-menu"><summary>⋯</summary><div><button class="btn" onclick="previewMyWork('${x.id}')">معاينة</button>${ok ? `<button class="btn" onclick="setMyVisibility('${x.id}', false)">إلغاء النشر</button>` : ''}${unpub ? `<button class="btn btn-gold" onclick="setMyVisibility('${x.id}', true)">إعادة النشر</button>` : ''}<button class="btn btn-reject" onclick="deleteMyWork('${x.id}')">احذف القصة</button></div></details>
+            <details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="previewMyWork('${x.id}')">معاينة</button>${ok ? `<button class="btn" onclick="setMyVisibility('${x.id}', false)">إلغاء النشر</button>` : ''}${unpub ? `<button class="btn btn-gold" onclick="setMyVisibility('${x.id}', true)">إعادة النشر</button>` : ''}<button class="btn btn-reject" onclick="deleteMyWork('${x.id}')">احذف القصة</button></div></details>
           </div>
           <div id="stats-${x.id}" class="sw-chs" style="display:none"></div>
           <div class="sw-chs">${chs.map((c, k) => `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span>${ok ? `<span><button class="btn" onclick="openEditChapter('${x.id}', ${k})">تعديل</button> <button class="btn btn-reject" onclick="deleteChapter('${x.id}', ${k})">حذف</button></span>` : ''}</div>`).join('')}
@@ -2760,6 +2936,15 @@
       e.stopPropagation(); e.preventDefault(); openMemberSearch();
       document.querySelectorAll('.nav-tabs .btn').forEach((x) => x.classList.toggle('btn-active', x === b));
     }, true);
+
+    /* ===== سياستنا + من نحن ===== */
+    function openLegal(kind) {
+      const t = document.getElementById(kind === 'about' ? 'tpl-about' : 'tpl-policy');
+      document.getElementById('legal-body').innerHTML = ''; document.getElementById('legal-body').appendChild(t.content.cloneNode(true));
+      const m = document.getElementById('legal-modal'); m.style.display = 'block'; m.scrollTop = 0;
+    }
+    function closeLegal() { document.getElementById('legal-modal').style.display = 'none'; }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLegal(); });
     if (sb) { loadUser(); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
 
     setDisplayMode(localStorage.getItem(DISPLAY_MODE_KEY) || 'night');
