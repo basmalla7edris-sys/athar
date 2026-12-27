@@ -994,6 +994,11 @@
         <div class="card"><h2>الحالات</h2>
           <p>تختفي بعد 24 ساعة، ويراها من يتابعونك فقط.</p>
           <textarea id="st-text" maxlength="280" placeholder="اكتبي حالتك..."></textarea>
+          <div style="margin-bottom:10px">
+            <button type="button" class="btn" onclick="document.getElementById('st-file').click()">📷 إضافة صورة</button>
+            <input type="file" id="st-file" accept="image/*" style="display:none" />
+            <div id="st-preview" style="display:none;margin-top:10px"><img id="st-preview-img" alt="" style="max-width:100%;max-height:240px;border-radius:10px;display:block;margin-bottom:6px" /><button type="button" class="btn btn-reject" onclick="clearStImage()">إزالة الصورة</button></div>
+          </div>
           <div id="st-colors"></div>
           <button id="st-post" class="btn btn-gold">نشر الحالة</button>
         </div>
@@ -1769,16 +1774,31 @@
       v.style.display = 'flex';
       v.style.cssText += `;background:${s.bg};color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:20px;text-align:center`;
       v.innerHTML = `<div style="width:100%;display:flex;justify-content:space-between"><span>${stAgo(s.created_at)} (${stIdx + 1}/${stList.length})</span><button class="btn" onclick="stIdx=stList.length;showSt()">إغلاق ✕</button></div>
-        <div style="font-size:1.6rem;line-height:1.8;max-width:600px;white-space:pre-wrap">${escapeHtml(s.text)}</div>
+        <div style="font-size:${s.image ? '1.1rem' : '1.6rem'};line-height:1.8;max-width:600px;white-space:pre-wrap">${s.image && AV_OK.test(s.image) ? `<img src="${s.image}" alt="" style="max-width:100%;max-height:60vh;border-radius:10px;display:block;margin:0 auto 10px">` : ''}${s.image && s.text === '📷' ? '' : escapeHtml(s.text)}</div>
         <div>${extra}<div style="margin-top:10px"><button class="btn" onclick="stIdx=Math.max(0,stIdx-1);showSt()">السابق</button> <button class="btn" onclick="stIdx++;showSt()">التالي</button></div></div>`;
     }
+    let stImage = '';
+    function clearStImage() { stImage = ''; document.getElementById('st-file').value = ''; document.getElementById('st-preview').style.display = 'none'; }
+    document.getElementById('st-file').addEventListener('change', (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const url = URL.createObjectURL(f), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); stImage = c.toDataURL('image/jpeg', 0.72);
+        document.getElementById('st-preview-img').src = stImage; document.getElementById('st-preview').style.display = 'block';
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); clearStImage(); showToast('تعذّر فتح الصورة'); };
+      img.src = url;
+    });
     async function delSt(id) { await sb.from('statuses').delete().eq('id', id); stList = stList.filter((x) => x.id !== id); showSt(); }
     document.getElementById('st-post').addEventListener('click', async () => {
       if (!sb || !user) { showToast('سجّلي الدخول أولًا'); return switchTab('auth'); }
-      const t = document.getElementById('st-text').value.trim(); if (!t) return;
-      const { error } = await sb.from('statuses').insert({ id: 's' + Date.now(), user_id: user.id, text: t, bg: stBg });
+      const t = document.getElementById('st-text').value.trim(); if (!t && !stImage) return showToast('اكتب نصًا أو أضف صورة');
+      const { error } = await sb.from('statuses').insert({ id: 's' + Date.now(), user_id: user.id, text: t || '📷', bg: stBg, ...(stImage ? { image: stImage } : {}) });
       if (error) return showToast(error.message);
-      document.getElementById('st-text').value = ''; showToast('تم نشر الحالة'); loadStatuses();
+      document.getElementById('st-text').value = ''; clearStImage(); showToast('تم نشر الحالة'); loadStatuses();
     });
 
     const visibleAge = () => true;
