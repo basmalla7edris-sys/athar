@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>منصة أثر للروايات - Athar Novels App</title>
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#4a3326" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -463,6 +464,9 @@
     .pf-hero .pf-menu > div { top: 0; left: calc(100% + 8px); right: auto; }
     .st-ring { display: inline-flex; padding: 3px; border: 3px solid #25d366; border-radius: 50%; cursor: pointer; }
     .st-ring.seen { border-color: #8886; }
+    /* منع المتصفح من تعتيم الأوضاع الفاتحة تلقائيًا */
+    :root { color-scheme: dark; }
+    :root:has(body.theme-day-silver), :root:has(body.theme-reading-comfort) { color-scheme: only light; }
   </style>
 </head>
 <body>
@@ -3060,7 +3064,7 @@
     }
 
     /* ===== المحادثات ===== */
-    var curChat = null, chatName = '';
+    var curChat = null, chatName = '', chatAv = {}, openReport = '';
     const safeId = (v) => String(v || '').replace(/[^\w-]/g, '');
     async function pullMessages() {
       if (!sb || !user) return;
@@ -3083,19 +3087,26 @@
       if (!user) { box.innerHTML = '<div class="card"><p>سجّلي الدخول لرؤية رسائلك.</p></div>'; return; }
       document.getElementById('me-line').textContent = '';
       const all = jget(MSG_KEY, []), other = (m) => m.fromId === user.id ? m.toId : m.fromId;
+      const miss = [...new Set([...all.map(other), curChat].filter((k) => k && !(k in chatAv)))];
+      if (miss.length) { const q = await sb.from('profiles').select('id,avatar').in('id', miss); miss.forEach((k) => chatAv[k] = ''); (q.data || []).forEach((x) => chatAv[x.id] = x.avatar || ''); }
       if (!curChat) {
         box.dataset.chat = '';
         const chats = new Map();
         all.forEach((m) => { const k = other(m), c = chats.get(k) || { last: m, n: 0 }; if (m.toId === user.id && !m.read) c.n++; chats.set(k, c); });
-        box.innerHTML = [...chats].map(([k, c]) => `<div class="sw-row" style="cursor:pointer;justify-content:flex-start;align-items:center" data-n="${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}" onclick="openChat('${k}', this.dataset.n)">${ringed(k, avatarHtml(null, c.last.fromId === user.id ? c.last.to : c.last.from, 40))}<div><strong>${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}</strong><div class="st-meta">${escapeHtml(c.last.text.slice(0, 60))}</div></div>${c.n ? `<span class="badge">${c.n} جديدة</span>` : ''}</div>`).join('') || '<div class="card"><p>لا توجد رسائل.</p></div>';
+        box.innerHTML = [...chats].map(([k, c]) => `<div class="sw-row" style="cursor:pointer;justify-content:flex-start;align-items:center" data-n="${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}" onclick="openChat('${k}', this.dataset.n)">${ringed(k, avatarHtml(chatAv[k], c.last.fromId === user.id ? c.last.to : c.last.from, 40))}<div><strong>${escapeHtml(c.last.fromId === user.id ? c.last.to : c.last.from)}</strong><div class="st-meta">${escapeHtml(c.last.text.slice(0, 60))}</div></div>${c.n ? `<span class="badge">${c.n} جديدة</span>` : ''}</div>`).join('') || '<div class="card"><p>لا توجد رسائل.</p></div>';
         return;
       }
       if (box.dataset.chat !== curChat) {
         box.dataset.chat = curChat; box.dataset.count = '';
-        box.innerHTML = `<div class="card"><p><button class="btn" onclick="closeChat()">→ رجوع</button> <strong>${escapeHtml(chatName)}</strong></p><div id="chat-body" style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0"></div><input type="text" id="chat-text" placeholder="اكتب رسالة" /><button class="btn btn-gold" onclick="sendChat()">إرسال</button></div>`;
+        box.innerHTML = `<div class="card"><p><button class="btn" onclick="closeChat()">→ رجوع</button> ${ringed(curChat, avatarHtml(chatAv[curChat], chatName, 40))} <strong style="cursor:pointer" onclick="openProfile('${safeId(curChat)}')">${escapeHtml(chatName)}</strong></p><div id="chat-body" style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0"></div><input type="text" id="chat-text" placeholder="اكتب رسالة" /><button class="btn btn-gold" onclick="sendChat()">إرسال</button></div>`;
       }
       const list = all.filter((m) => other(m) === curChat).reverse(), body = document.getElementById('chat-body');
-      body.innerHTML = list.map((m) => { const me = m.fromId === user.id; return `<div style="align-self:${me ? 'flex-start' : 'flex-end'};max-width:80%;background:var(--bg-card);border:1px solid ${me ? 'var(--gold)' : 'var(--border-ornate)'};border-radius:12px;padding:6px 12px"><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(m.text)}</div><span class="st-meta">${fmt(m.at)}</span>${me ? '' : ` <a href="#" class="st-meta" onclick="event.preventDefault();reportIt('message','${safeId(m.id)}')">إبلاغ</a>`}</div>`; }).join('');
+      body.innerHTML = list.map((m) => { const me = m.fromId === user.id; return `<div data-m="${safeId(m.id)}" style="align-self:${me ? 'flex-start' : 'flex-end'};max-width:80%;background:var(--bg-card);border:1px solid ${me ? 'var(--gold)' : 'var(--border-ornate)'};border-radius:12px;padding:6px 12px"><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(m.text)}</div><div style="font-size:.65rem;opacity:.6;line-height:1.2;text-align:left">${new Date(m.at).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</div>${me ? '' : `<a href="#" class="st-meta msg-report" style="display:${openReport === m.id ? 'block' : 'none'}" onclick="event.preventDefault();event.stopPropagation();reportIt('message','${safeId(m.id)}')">إبلاغ</a>`}</div>`; }).join('');
+      body.onclick = (e) => {
+        const a = e.target.closest('[data-m]'); if (!a) return;
+        const link = a.querySelector('.msg-report'); if (!link) return;
+        openReport = openReport === a.dataset.m ? '' : a.dataset.m; link.style.display = openReport ? 'block' : 'none';
+      };
       if (box.dataset.count !== String(list.length)) { box.dataset.count = list.length; body.scrollTop = body.scrollHeight; }
       if (document.getElementById('tab-messages').classList.contains('active') && list.some((m) => m.toId === user.id && !m.read)) {
         const { error } = await sb.rpc('mark_messages_read', { other: curChat });
