@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>منصة أثر للروايات - Athar Novels App</title>
-  <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#4a3326" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="أَثَر" />
@@ -17,23 +17,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-deep: #1a120d;
-      --bg-panel: #271b14;
-      --bg-card: #32231a;
-      --accent-primary: #e8dccb;
-      --accent-secondary: #cbb69a;
-      --silver: #f5efe6;
-      --silver-muted: #d6c5ae;
-      --gold: #d4af37;
-      --gold-bright: #f5e9d6;
-      --border-ornate: rgba(232, 220, 203, 0.28);
-      --text-main: #ffffff;
-      --text-sub: #e6d8c5;
-      --btn-gold-bg: linear-gradient(135deg, #e8dccb, #cbb69a);
-      --btn-gold-text: #1f150f;
-      --btn-sec-bg: #3b291e;
-      --btn-sec-text: #ffffff;
-      --watermark-color: #e8dccb;
+      --bg-deep: #000000; --bg-panel: #050505; --bg-card: #0e0e0e;
+      --accent-primary: #bdbdbd; --accent-secondary: #8a8a8a;
+      --silver: #e0e0e0; --silver-muted: #9a9a9a;
+      --gold: #d9d9d9; --gold-bright: #ffffff;
+      --border-ornate: rgba(255, 255, 255, 0.18);
+      --text-main: #f2f2f2; --text-sub: #b8b8b8;
+      --btn-gold-bg: linear-gradient(135deg, #f5f5f5, #b8b8b8); --btn-gold-text: #111111;
+      --btn-sec-bg: #161616; --btn-sec-text: #f2f2f2;
+      --watermark-color: #bbbbbb;
     }
 
     body.theme-day-silver {
@@ -464,9 +456,9 @@
     .pf-hero .pf-menu > div { top: 0; left: calc(100% + 8px); right: auto; }
     .st-ring { display: inline-flex; padding: 3px; border: 3px solid #25d366; border-radius: 50%; cursor: pointer; }
     .st-ring.seen { border-color: #8886; }
-    /* منع المتصفح من تعتيم الأوضاع الفاتحة تلقائيًا */
+    /* تثبيت الألوان على كل الأجهزة: نخبر المتصفح بنوع كل وضع حتى لا يعدّله */
     :root { color-scheme: dark; }
-    :root:has(body.theme-day-silver), :root:has(body.theme-reading-comfort) { color-scheme: only light; }
+    :root.light-mode { color-scheme: only light; }
   </style>
 </head>
 <body>
@@ -552,10 +544,9 @@
           <div id="set-account" style="margin:8px 0 14px"></div>
           <p>أوضاع القراءة</p>
           <div class="mode-switcher" aria-label="أوضاع العرض">
-            <button id="mode-night" class="btn mode-btn active-mode" onclick="setDisplayMode('night')" title="بني غامق هادئ وأبيض وبيج">وضع ليلي</button>
             <button id="mode-day" class="btn mode-btn" onclick="setDisplayMode('day')" title="أبيض وفضي لامع">وضع نهاري</button>
             <button id="mode-reading" class="btn mode-btn" onclick="setDisplayMode('reading')" title="مريح للعين أثناء القراءة">وضع قراءة</button>
-            <button id="mode-black" class="btn mode-btn" onclick="setDisplayMode('black')" title="أسود كامل">وضع أسود</button>
+            <button id="mode-black" class="btn mode-btn active-mode" onclick="setDisplayMode('black')" title="أسود كامل">وضع أسود</button>
           </div>
           <p style="margin-top:14px">صفحات أخرى</p>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1096,17 +1087,18 @@
     }
 
     function setDisplayMode(mode) {
-      const body = document.body;
+      if (mode !== 'day' && mode !== 'reading') mode = 'black'; // ومنها الوضع البني المحذوف
+      const body = document.body, root = document.documentElement, light = mode !== 'black';
       body.classList.remove('theme-day-silver', 'theme-reading-comfort', 'theme-black');
-      if (mode === 'day') body.classList.add('theme-day-silver');
-      else if (mode === 'reading') body.classList.add('theme-reading-comfort');
-      else if (mode === 'black') body.classList.add('theme-black');
-      localStorage.setItem(DISPLAY_MODE_KEY, mode || 'night');
+      body.classList.add({ day: 'theme-day-silver', reading: 'theme-reading-comfort', black: 'theme-black' }[mode]);
+      root.classList.toggle('light-mode', light);
+      const bg = getComputedStyle(body).getPropertyValue('--bg-deep').trim();
+      root.style.backgroundColor = bg;
+      document.querySelector('meta[name="color-scheme"]').content = light ? 'only light' : 'dark';
+      document.querySelector('meta[name="theme-color"]').content = bg;
+      localStorage.setItem(DISPLAY_MODE_KEY, mode);
 
-      const map = { night: 'mode-night', day: 'mode-day', reading: 'mode-reading', black: 'mode-black' };
-      document.querySelectorAll('.mode-btn').forEach((btn) => btn.classList.remove('active-mode'));
-      const activeBtn = document.getElementById(map[mode || 'night']);
-      if (activeBtn) activeBtn.classList.add('active-mode');
+      document.querySelectorAll('.mode-btn').forEach((btn) => btn.classList.toggle('active-mode', btn.id === 'mode-' + mode));
       updateWatermark(currentWatermarkAuthor);
     }
 
@@ -2639,7 +2631,7 @@
       if (profTab === 'about') main = `<div class="card"><h3>قصص بقلم ${name}</h3><p class="st-meta">${works.length} قصة منشورة</p>${wk}</div>${mine ? '<div id="my-stats" class="card"></div>' : ''}${lists}`;
       else if (profTab === 'followers') main = `<div class="card"><h3>المتابعون (${followers.length})</h3>${followers.map((i) => `<p>${person(i, 36)}</p>`).join('') || '<p>لا أحد بعد.</p>'}</div>`;
       else main = `<div class="card"><h3>يتابع (${following.length})</h3>${following.map((i) => `<p>${person(i, 36)}</p>`).join('') || '<p>لا يتابع أحدًا بعد.</p>'}</div>`;
-      const heroBg = (p.banner && AV_OK.test(p.banner)) ? `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.72)), url('${p.banner}')` : 'linear-gradient(135deg, #3a2a1e, #1d140e)';
+      const heroBg = (p.banner && AV_OK.test(p.banner)) ? `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.72)), url('${p.banner}')` : 'linear-gradient(135deg, #2a2a2a, #0e0e0e)';
       const fBtn = (!mine && user) ? `<button class="pf-follow ${isF ? 'on' : ''}" onclick="toggleFollow('${viewing}', ${isF})">${isF ? '✓ تتابعه' : '＋ متابعة'}</button>` : '';
       box.innerHTML = `<div class="pf-hero" style="background-image:${heroBg}">
           <div class="pf-top">${mine ? '<button class="btn pf-camera" onclick="pickBanner()">📷 الغلاف</button>' : '<span></span>'}${menu}</div>
@@ -3303,7 +3295,7 @@
 
     if (sb) { loadUser(); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
 
-    setDisplayMode(localStorage.getItem(DISPLAY_MODE_KEY) || 'night');
+    setDisplayMode(localStorage.getItem(DISPLAY_MODE_KEY));
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
