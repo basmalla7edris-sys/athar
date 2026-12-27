@@ -476,9 +476,13 @@
     #reader-meta, #chapter-nav { display: none !important; }
     div:has(> #reader-title) { width: 100%; text-align: center; padding: 0 48px; }
     #ch-menu { position: absolute; top: 4px; right: 0; width: 44px; height: 44px; border: 1px solid var(--border-ornate); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font-size: 1.5rem; line-height: 1; cursor: pointer; }
-    #chapter-list { position: fixed; top: 0; right: 0; bottom: 0; width: min(80%, 320px); margin: 0; overflow-y: auto; z-index: 9990; border-radius: 16px 0 0 16px; background: var(--bg-panel); box-shadow: -8px 0 30px rgba(0,0,0,.45); }
-    #chapter-list p { border-bottom: 1px solid var(--border-ornate); }
-    #chapter-list a { display: block; padding: 12px 2px; color: var(--text-main); text-decoration: none; }
+    #chapter-list { position: fixed; top: 0; right: 0; bottom: 0; width: min(78%, 340px); margin: 0; padding: 0 0 30px; overflow-y: auto; z-index: 9990; border: none; border-radius: 0; background: var(--bg-panel); box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); }
+    .cl-head { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 28px 22px 24px; border-bottom: 1px solid var(--border-ornate); margin-bottom: 8px; color: var(--text-main); }
+    .cl-head h3 { margin: 6px 0 0; }
+    .cl-cover { width: 62%; max-width: 180px; aspect-ratio: 2/3; flex: none; border: 1px solid var(--border-ornate); background: var(--bg-card) center/cover; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .cl-lib { width: 100%; margin-top: 4px; border: 1px solid var(--border-ornate); border-radius: 999px; background: var(--text-main); color: var(--bg-deep); font: inherit; font-weight: 700; padding: 13px 8px; cursor: pointer; }
+    .cl-item { display: block; width: 100%; direction: ltr; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: none; color: var(--text-main); font: inherit; padding: 15px 22px; cursor: pointer; }
+    .cl-item.on { font-weight: 700; color: #f26b3a; }
     /* تثبيت الألوان على كل الأجهزة: نخبر المتصفح بنوع كل وضع حتى لا يعدّله */
     :root { color-scheme: dark; }
     :root.light-mode { color-scheme: only light; }
@@ -916,13 +920,17 @@
                 <input type="file" id="cover-input" accept="image/*" style="display:none" />
               </div>
             </div>
+<div id="content-wrap">
             <h3 class="sf-sec">الفصل الأول</h3>
             <div id="first-title-wrap"><label>عنوان الفصل الأول (اختياري)</label>
               <input type="text" id="first-title" placeholder="فصل دون عنوان 1" /></div>
             <p style="font-size:.85rem">لتقسيم القصة إلى عدة فصول من البداية: اكتبي عنوان كل فصل في سطر مستقل يبدأ بـ ## ، أو أضيفي الفصول لاحقًا بزر ＋.</p>
             <label>المحتوى</label>
             <textarea id="content-input" placeholder="اكتب الفصل هنا. كل فقرة في سطر جديد." required></textarea>
-            <button type="button" class="btn" onclick="saveDraft()">حفظ كمسودة</button> <button type="submit" class="btn btn-gold">إرسال للمراجعة</button>
+            <button type="button" class="btn" onclick="saveDraft()">حفظ كمسودة</button>
+            </div>
+            <div id="edit-chapters"></div>
+            <button type="submit" class="btn btn-gold">إرسال للمراجعة</button>
           </form>
         </div>
       </section>
@@ -984,7 +992,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0">
             <button id="reader-like" class="btn btn-gold" onclick="toggleChapterLike()">☆ 0</button>
-            <button class="btn" onclick="if(currentWorkId) toggleLib(currentWorkId)">＋ حفظ في مكتبتي</button>
+            
             <button class="btn" onclick="setDisplayMode('reading')">وضع قراءة مريح</button>
             <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
             <button type="button" class="btn" onclick="shareChapter()">🔗 مشاركة الفصل</button>
@@ -1995,7 +2003,7 @@
       const ch = readerChapters[readerIdx], multi = readerChapters.length > 1;
       renderParas(embedWatermarkInText(ch.text, work));
       document.getElementById('reader-chtitle').textContent = ch.title || (multi ? 'الفصل ' + (readerIdx + 1) : '');
-      document.getElementById('ch-menu').style.display = multi ? '' : 'none';
+      document.getElementById('ch-menu').style.display = '';
       document.getElementById('chapter-nav').style.display = multi ? 'block' : 'none';
       document.getElementById('chapter-nav-bottom').style.display = multi ? 'block' : 'none';
       document.getElementById('ch-prev').style.visibility = readerIdx > 0 ? '' : 'hidden';
@@ -2253,10 +2261,15 @@
       rs.addEventListener('input', () => { lb.textContent = rs.value + 'px'; save(FK.size, rs.value); });
       applyFonts();
     })();
+    const libLabel = () => inLib(currentWorkId) ? '✓ تمت الإضافة إلى المكتبة' : '＋ أضف إلى المكتبة';
     function renderChList() {
-      const b = document.getElementById('chapter-list');
-      if (readerChapters.length < 2) { b.style.display = 'none'; b.innerHTML = ''; return; }
-      b.innerHTML = '<h3>قائمة الفصول</h3>' + readerChapters.map((c, k) => `<p><a href="#" style="${k === readerIdx ? 'font-weight:700;text-decoration:underline' : ''}" onclick="event.preventDefault();gotoChIdx(${k});toggleChList(false)">${k + 1}. ${escapeHtml(c.title || 'فصل')}</a></p>`).join('');
+      const b = document.getElementById('chapter-list'), w = currentWork || {};
+      b.style.display = 'none';
+      b.innerHTML = `<div class="cl-head">
+          <div class="cl-cover" data-story="${escapeHtml(currentWorkId)}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : escapeHtml(w.title || '')}</div>
+          <h3>${escapeHtml(w.title || '')}</h3><div>${escapeHtml(w.author || '')}${vb(w.userId)}</div>
+          <button type="button" class="cl-lib" onclick="toggleLib(currentWorkId); this.textContent = libLabel()">${libLabel()}</button>
+        </div>` + readerChapters.map((c, k) => `<button type="button" class="cl-item${k === readerIdx ? ' on' : ''}" onclick="toggleChList(false);gotoChIdx(${k})"><bdi>${escapeHtml(c.title || (readerChapters.length > 1 ? 'الفصل ' + (k + 1) : w.title || 'الفصل'))}</bdi></button>`).join('');
     }
     function toggleChList(v) {
       const b = document.getElementById('chapter-list');
@@ -2381,18 +2394,32 @@
     }
     renderDrafts();
     /* --- تعديل عمل = طلب مراجعة --- */
+    async function withPending(wid, w) {
+      const { data } = await sb.from('work_revisions').select('title,genre,age_rating,note,tags,cover,content').eq('work_id', wid).eq('user_id', user.id).eq('status', 'pending').maybeSingle();
+      return data ? { ...w, ...data } : w;
+    }
+    async function loadForEdit(wid) {
+      const { data: w } = await sb.from('works').select('title,content,genre,age_rating,note,tags').eq('id', wid).eq('user_id', user.id).maybeSingle();
+      return w && withPending(wid, w);
+    }
+    function renderEditChapters(wid, content) {
+      document.getElementById('edit-chapters').innerHTML = '<h3 class="sf-sec">الفصول</h3>' + parseChapters(content).map((c, k) => `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span><button type="button" class="btn" onclick="openEditChapter('${wid}', ${k})">تعديل</button></div>`).join('') + '<p></p>';
+    }
     async function startEdit(id) {
-      const { data: w } = await sb.from('works').select(OWN_COLS).eq('id', id).eq('user_id', user.id).maybeSingle();
-      if (!w) return showToast('تعذّر فتح العمل');
+      const { data: m } = await sb.from('works').select(OWN_COLS).eq('id', id).eq('user_id', user.id).maybeSingle();
+      if (!m) return showToast('تعذّر فتح العمل');
+      const w = await withPending(id, m);
       const f = (i) => document.getElementById(i);
       f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
       f('tags-input').value = (w.tags || []).join('، '); f('note-input').value = w.note || ''; f('content-input').value = w.content;
       setSel('type-input', w.work_type || 'رواية'); f('status-input').value = w.completed ? 'done' : 'ongoing'; syncStatusField();
-      editingId = id; setEditUI(true); openStoryForm(); switchTab('writer'); showToast('عدّلي ثم اضغطي حفظ التعديلات، وسيُرسل للمراجعة قبل نشره');
+      editingId = id; setEditUI(true); renderEditChapters(id, w.content); openStoryForm(); switchTab('writer');
     }
     async function doEdit() {
       const f = (i) => document.getElementById(i);
-      const row = { id: 'v' + Date.now(), work_id: editingId, user_id: user.id, title: f('title-input').value.trim(), genre: f('genre-input').value, age_rating: f('age-input').value, note: f('note-input').value.trim(), tags: parseTags(f('tags-input').value), cover: pendingCover || null, content: f('content-input').value.trim() };
+      const base = await loadForEdit(editingId);
+      if (!base) return showToast('تعذّر فتح العمل');
+      const row = { id: 'v' + Date.now(), work_id: editingId, user_id: user.id, title: f('title-input').value.trim(), genre: f('genre-input').value, age_rating: f('age-input').value, note: f('note-input').value.trim(), tags: parseTags(f('tags-input').value), cover: pendingCover || base.cover || null, content: base.content };
       if (!row.title || !row.content) return;
       await sb.from('work_revisions').delete().eq('work_id', editingId).eq('user_id', user.id).eq('status', 'pending');
       const { error } = await sb.from('work_revisions').insert(row);
@@ -2615,7 +2642,7 @@
       fb.addEventListener('click', () => { const on = wrap.classList.toggle('ed-fs'); fb.textContent = on ? 'تصغير' : 'ملء الشاشة'; if (on) ta.focus(); });
       ta.addEventListener('input', () => { if (id === 'ac-text') saveAcDraft(); });
     }
-    function saveAcDraft() { if (acId) jset('athar_acdraft_' + acId, { t: document.getElementById('ac-title').value, b: document.getElementById('ac-text').value }); }
+    function saveAcDraft() { if (acId && acMode === 'new') jset('athar_acdraft_' + acId, { t: document.getElementById('ac-title').value, b: document.getElementById('ac-text').value }); }
     document.getElementById('ac-title').addEventListener('input', saveAcDraft);
     async function openAddChapter(id) {
       if (!sb || !user) return;
@@ -2639,7 +2666,8 @@
     }
     function setEditUI(on) {
       document.querySelector('#writer-form button[type=submit]').textContent = on ? 'حفظ التعديلات' : 'إرسال للمراجعة';
-      const w = document.getElementById('first-title-wrap'); if (w) w.style.display = on ? 'none' : '';
+      document.getElementById('content-wrap').style.display = on ? 'none' : '';
+      if (!on) document.getElementById('edit-chapters').innerHTML = '';
       const t = document.getElementById('sf-title'); if (t) t.textContent = on ? 'تعديل القصة' : 'قصة جديدة';
     }
     function showStoriesView() { if (!sb) return; document.getElementById('stories-view').style.display = 'block'; document.getElementById('story-form-view').style.display = 'none'; }
@@ -3047,13 +3075,13 @@
     const rebuildContent = (chs) => (chs.length === 1 && !chs[0].title) ? chs[0].text : chs.map((c, i) => '## ' + (c.title || 'الفصل ' + (i + 1)) + '\n' + c.text).join('\n\n');
     async function submitRevisionFromWork(wid, w, content) {
       await sb.from('work_revisions').delete().eq('work_id', wid).eq('user_id', user.id).eq('status', 'pending');
-      const { error } = await sb.from('work_revisions').insert({ id: 'v' + Date.now(), work_id: wid, user_id: user.id, title: w.title, genre: w.genre, age_rating: w.age_rating, note: w.note, tags: w.tags || [], cover: null, content });
+      const { error } = await sb.from('work_revisions').insert({ id: 'v' + Date.now(), work_id: wid, user_id: user.id, title: w.title, genre: w.genre, age_rating: w.age_rating, note: w.note, tags: w.tags || [], cover: w.cover || null, content });
       if (error) { showToast(error.message); return false; }
       if (!isTrusted()) notify('', `${profile.username} أرسل تعديلًا على «${w.title}» للمراجعة`, adminId, 'tab:reports');
       return true;
     }
     async function openEditChapter(wid, idx) {
-      const { data: w } = await sb.from('works').select('title,content,genre,age_rating,note,tags').eq('id', wid).eq('user_id', user.id).maybeSingle();
+      const w = await loadForEdit(wid);
       const c = w && parseChapters(w.content)[idx]; if (!c) return showToast('تعذّر فتح الفصل');
       acId = wid; acEditIdx = idx; acEditWork = w; acDraftId = null; setAcMode('edit');
       document.getElementById('ac-work').textContent = 'تعديل الفصل ' + (idx + 1) + ' في «' + w.title + '»';
@@ -3068,9 +3096,10 @@
       if (!(await submitRevisionFromWork(acId, acEditWork, rebuildContent(chs)))) return;
       document.getElementById('chapter-modal').style.display = 'none';
       showToast(isTrusted() ? 'تم حفظ التعديل ونشره' : 'أُرسل التعديل للمراجعة'); await cloudPull(); renderMyWorks();
+      if (editingId === acId) { const n = await loadForEdit(acId); if (n) renderEditChapters(acId, n.content); }
     }
     async function deleteChapter(wid, idx) {
-      const { data: w } = await sb.from('works').select('title,content,genre,age_rating,note,tags').eq('id', wid).eq('user_id', user.id).maybeSingle(); if (!w) return;
+      const w = await loadForEdit(wid); if (!w) return;
       const chs = parseChapters(w.content);
       if (chs.length <= 1) return showToast('لا يمكن حذف الفصل الوحيد، احذفي القصة بدلًا من ذلك');
       if (!confirm('حذف هذا الفصل؟' + (isTrusted() ? '' : ' (سيُرسل طلب الحذف للمراجعة)'))) return;
@@ -3193,6 +3222,8 @@
         sb.from('chapter_queue').select('*').eq('user_id', user.id).in('status', ['pending', 'approved']).order('created_at'),
         sb.from('drafts').select('*').eq('user_id', user.id).order('updated_at', { ascending: false })]);
       const data = w.data || [], qBy = {}, dBy = {}; myWorksCache = {}; data.forEach((x) => myWorksCache[x.id] = x);
+      const rv = await sb.from('work_revisions').select('work_id,content').eq('user_id', user.id).eq('status', 'pending');
+      const rev = {}; (rv.data || []).forEach((r) => rev[r.work_id] = r.content);
       const cmc = {};
       if (data.length) { const c = await sb.from('comments').select('work_id').in('work_id', data.map((x) => x.id)); (c.data || []).forEach((x) => cmc[x.work_id] = (cmc[x.work_id] || 0) + 1); }
       (q.data || []).forEach((c) => (qBy[c.work_id] = qBy[c.work_id] || []).push(c));
@@ -3220,7 +3251,8 @@
             <details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="previewMyWork('${x.id}')">معاينة</button>${ok ? `<button class="btn" onclick="setMyVisibility('${x.id}', false)">إلغاء النشر</button>` : ''}${unpub ? `<button class="btn btn-gold" onclick="setMyVisibility('${x.id}', true)">إعادة النشر</button>` : ''}<button class="btn btn-reject" onclick="deleteMyWork('${x.id}')">احذف القصة</button></div></details>
           </div>
           <div id="stats-${x.id}" class="sw-chs" style="display:none"></div>
-          <div class="sw-chs">${chs.map((c, k) => `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span>${ok ? `<span><button class="btn" onclick="openEditChapter('${x.id}', ${k})">تعديل</button> <button class="btn btn-reject" onclick="deleteChapter('${x.id}', ${k})">حذف</button></span>` : ''}</div>`).join('')}
+          <div class="sw-chs">${parseChapters(rev[x.id] || x.content).map((c, k) => `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span>${ok ? `<span><button class="btn" onclick="openEditChapter('${x.id}', ${k})">تعديل</button> <button class="btn btn-reject" onclick="deleteChapter('${x.id}', ${k})">حذف</button></span>` : ''}</div>`).join('')}
+            ${rev[x.id] ? '<div class="st-meta">⏳ فيه تعديلات بانتظار المراجعة</div>' : ''}
             ${(qBy[x.id] || []).map((c) => `<div class="sw-chrow" style="opacity:.75">⏳ ${escapeHtml(c.title)} — ${c.status === 'pending' ? 'بانتظار موافقة المالكة' : (c.publish_at ? 'سيُنشر ' + fmt(c.publish_at) : 'يُنشر الآن')}</div>`).join('')}
             ${(dBy[x.id] || []).map((d) => `<div class="sw-chrow" style="opacity:.85"><span>📝 مسودة: ${escapeHtml(d.data.title || 'فصل دون عنوان')}</span><span><button class="btn" onclick="openAddChapter('${x.id}','${d.id}')">متابعة</button> <button class="btn btn-reject" onclick="delChapterDraft('${d.id}')">حذف</button></span></div>`).join('')}
             ${ok ? `<button class="story-add" onclick="openAddChapter('${x.id}')">＋ إضافة فصل جديد</button>` : ''}</div>
