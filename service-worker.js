@@ -1,6 +1,6 @@
 /* أَثَر: يفتح الموقع بدون إنترنت ويحفظ الخطوط والصور للقراءة بلا اتصال */
-const SHELL = 'athar-shell-v4';
-const RUNTIME = 'athar-rt-v3';
+const SHELL = 'athar-shell-v5';
+const RUNTIME = 'athar-rt-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
