@@ -326,6 +326,17 @@
   </style>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;600&family=Scheherazade+New:wght@400;600&family=El+Messiri:wght@400;600&display=swap" rel="stylesheet">
   <style>
+    body.theme-navy {
+      --bg-deep: #0c1630; --bg-panel: #132142; --bg-card: #1a2b52;
+      --accent-primary: #e6d5b8; --accent-secondary: #c9b28c;
+      --silver: #efe3cc; --silver-muted: #c3b393;
+      --gold: #d9c29a; --gold-bright: #f3e6cc;
+      --border-ornate: rgba(230, 213, 184, 0.28);
+      --text-main: #f4ead8; --text-sub: #d8c8a8;
+      --btn-gold-bg: linear-gradient(135deg, #eadbbd, #cdb58a); --btn-gold-text: #0c1630;
+      --btn-sec-bg: #22355f; --btn-sec-text: #f4ead8;
+      --watermark-color: #e6d5b8;
+    }
     body.theme-black {
       --bg-deep: #000000; --bg-panel: #050505; --bg-card: #0e0e0e;
       --accent-primary: #bdbdbd; --accent-secondary: #8a8a8a;
@@ -547,6 +558,7 @@
             <button id="mode-day" class="btn mode-btn" onclick="setDisplayMode('day')" title="أبيض وفضي لامع">وضع نهاري</button>
             <button id="mode-reading" class="btn mode-btn" onclick="setDisplayMode('reading')" title="مريح للعين أثناء القراءة">وضع قراءة</button>
             <button id="mode-black" class="btn mode-btn active-mode" onclick="setDisplayMode('black')" title="أسود كامل">وضع أسود</button>
+            <button id="mode-navy" class="btn mode-btn" onclick="setDisplayMode('navy')" title="كحلي وبيج">وضع المحبرة</button>
           </div>
           <p style="margin-top:14px">صفحات أخرى</p>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1087,10 +1099,10 @@
     }
 
     function setDisplayMode(mode) {
-      if (mode !== 'day' && mode !== 'reading') mode = 'black'; // ومنها الوضع البني المحذوف
-      const body = document.body, root = document.documentElement, light = mode !== 'black';
-      body.classList.remove('theme-day-silver', 'theme-reading-comfort', 'theme-black');
-      body.classList.add({ day: 'theme-day-silver', reading: 'theme-reading-comfort', black: 'theme-black' }[mode]);
+      if (mode !== 'day' && mode !== 'reading' && mode !== 'navy') mode = 'black'; // ومنها الوضع البني المحذوف
+      const body = document.body, root = document.documentElement, light = mode === 'day' || mode === 'reading';
+      body.classList.remove('theme-day-silver', 'theme-reading-comfort', 'theme-black', 'theme-navy');
+      body.classList.add({ day: 'theme-day-silver', reading: 'theme-reading-comfort', black: 'theme-black', navy: 'theme-navy' }[mode]);
       root.classList.toggle('light-mode', light);
       const bg = getComputedStyle(body).getPropertyValue('--bg-deep').trim();
       root.style.backgroundColor = bg;
