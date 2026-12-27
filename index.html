@@ -2267,7 +2267,7 @@
       b.style.display = 'none';
       b.innerHTML = `<div class="cl-head">
           <div class="cl-cover" data-story="${escapeHtml(currentWorkId)}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : escapeHtml(w.title || '')}</div>
-          <h3>${escapeHtml(w.title || '')}</h3><div>${escapeHtml(w.author || '')}${vb(w.userId)}</div>
+          <h3><a href="#" style="color:inherit;text-decoration:underline" onclick="event.preventDefault();toggleChList(false);storyTab='sum';openStory(currentWorkId)">${escapeHtml(w.title || '')}</a></h3><div>${w.userId ? `<a href="#" style="color:inherit;text-decoration:underline" onclick="event.preventDefault();toggleChList(false);openProfile(${jsArg(w.userId)})">${escapeHtml(w.author || '')}</a>` : escapeHtml(w.author || '')}${vb(w.userId)}</div>
           <button type="button" class="cl-lib" onclick="toggleLib(currentWorkId); this.textContent = libLabel()">${libLabel()}</button>
         </div>` + readerChapters.map((c, k) => `<button type="button" class="cl-item${k === readerIdx ? ' on' : ''}" onclick="toggleChList(false);gotoChIdx(${k})"><bdi>${escapeHtml(c.title || (readerChapters.length > 1 ? 'الفصل ' + (k + 1) : w.title || 'الفصل'))}</bdi></button>`).join('');
     }
