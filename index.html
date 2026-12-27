@@ -472,6 +472,13 @@
     .pf-hero .pf-menu > div { top: 0; left: calc(100% + 8px); right: auto; }
     .st-ring { display: inline-flex; padding: 3px; border: 3px solid #25d366; border-radius: 50%; cursor: pointer; }
     .st-ring.seen { border-color: #8886; }
+    /* صفحة الفصل: العنوان ثم اسم الفصل ثم النص، والتنقل تحت فقط */
+    #reader-meta, #chapter-nav { display: none !important; }
+    div:has(> #reader-title) { width: 100%; text-align: center; padding: 0 48px; }
+    #ch-menu { position: absolute; top: 4px; right: 0; width: 44px; height: 44px; border: 1px solid var(--border-ornate); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+    #chapter-list { position: fixed; top: 0; right: 0; bottom: 0; width: min(80%, 320px); margin: 0; overflow-y: auto; z-index: 9990; border-radius: 16px 0 0 16px; background: var(--bg-panel); box-shadow: -8px 0 30px rgba(0,0,0,.45); }
+    #chapter-list p { border-bottom: 1px solid var(--border-ornate); }
+    #chapter-list a { display: block; padding: 12px 2px; color: var(--text-main); text-decoration: none; }
     /* تثبيت الألوان على كل الأجهزة: نخبر المتصفح بنوع كل وضع حتى لا يعدّله */
     :root { color-scheme: dark; }
     :root.light-mode { color-scheme: only light; }
@@ -945,10 +952,12 @@
 
       <section id="tab-reader" class="section">
         <div class="card">
-          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;">
+          <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;">
             <div>
               <h2 id="reader-title" style="margin-bottom: 2px;">اختر أو اختاري رواية أو فصلاً للقراءة</h2>
+              <h3 id="reader-chtitle" style="margin:6px 0 0;color:var(--text-sub)"></h3>
               <p id="reader-meta"></p>
+              <button type="button" id="ch-menu" style="display:none" onclick="toggleChList()" aria-label="قائمة الفصول" title="قائمة الفصول">☰</button>
             </div>
             
           </div>
@@ -1988,6 +1997,8 @@
       readerIdx = Math.max(0, Math.min(i || 0, readerChapters.length - 1));
       const ch = readerChapters[readerIdx], multi = readerChapters.length > 1;
       renderParas(embedWatermarkInText(ch.text, work));
+      document.getElementById('reader-chtitle').textContent = ch.title || (multi ? 'الفصل ' + (readerIdx + 1) : '');
+      document.getElementById('ch-menu').style.display = multi ? '' : 'none';
       document.getElementById('chapter-nav').style.display = multi ? 'block' : 'none';
       document.getElementById('chapter-nav-bottom').style.display = multi ? 'block' : 'none';
       document.getElementById('ch-prev').style.visibility = readerIdx > 0 ? '' : 'hidden';
@@ -3562,7 +3573,11 @@
       setTimeout(() => location.reload(), 1500);
     }
 
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#chapter-list, #ch-menu')) toggleChList(false);
+    });
     function closeTopLayer() {
+      if (document.getElementById('chapter-list').style.display === 'block' && document.getElementById('tab-reader').classList.contains('active')) { toggleChList(false); return true; }
       const full = document.querySelector('.ed-wrap.ed-fs');
       if (full) { full.querySelector('.ed-full').click(); return true; }
       for (const id of ['delacc-modal', 'consent-modal', 'reset-modal', 'ed-preview', 'legal-modal', 'st-view', 'chapter-modal', 'contact-modal', 'settings-modal']) {
