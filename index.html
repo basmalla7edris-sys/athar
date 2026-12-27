@@ -983,7 +983,7 @@
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0">
-            <button id="reader-like" class="btn btn-gold" onclick="if(currentWorkId) toggleLike(currentWorkId)">♡ 0</button>
+            <button id="reader-like" class="btn btn-gold" onclick="toggleChapterLike()">♡ 0</button>
             <button class="btn" onclick="if(currentWorkId) toggleLib(currentWorkId)">☆ حفظ في مكتبتي</button>
             <button class="btn" onclick="setDisplayMode('reading')">وضع قراءة مريح</button>
             <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
@@ -1285,7 +1285,7 @@
             <p>بقلم: <strong ${w.userId ? `style="cursor:pointer;text-decoration:underline" onclick="openProfile('${w.userId}')"` : ''}>${escapeHtml(w.author)}</strong>${vb(w.userId)}${w.ageRating && w.ageRating !== 'all' ? ' <span class="badge">+' + w.ageRating + '</span>' : ''}</p>
             <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml((w.excerpt || w.content || '').slice(0, 130))}...</p>
           </div>
-          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <button class="btn" onclick="toggleLike('${w.id}')">${likedByMe(w.id) ? '♥' : '♡'} ${likeCount(w.id)}</button> <span>👁 ${w.reads || 0}</span></div>
+          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <span>♥ ${likeCount(w.id)}</span> <span>👁 ${w.reads || 0}</span></div>
         </div>
       `).join('');
     }
@@ -1706,9 +1706,7 @@
         }
         const tr = await sb.from('profiles').select('id').or('trusted.eq.true,is_admin.eq.true');
         trustedIds = new Set((tr.data || []).map((x) => x.id));
-        const lk = await sb.from('work_likes').select('work_id,user_id');
-        likes = {}; myLikes = new Set();
-        (lk.data || []).forEach((x) => { likes[x.work_id] = (likes[x.work_id] || 0) + 1; if (user && x.user_id === user.id) myLikes.add(x.work_id); });
+        await loadLikes();
         renderLibrary(); updatePendingBadge(); updateBadges(); renderOwnerQueue(); refreshReaderLike(); renderHome(); updateReviewBadge();
         if (pendingW && getPublishedWorks().some((x) => x.id === pendingW)) { const wid = pendingW; pendingW = null; const eb = document.getElementById('enter-platform-btn'); if (eb) eb.click(); setTimeout(() => openApprovedWork(wid), 0); }
         const act = document.querySelector('.section.active');
@@ -2016,14 +2014,42 @@
       scrollTimer = setTimeout(() => { const h = document.documentElement.scrollHeight - window.innerHeight; saveProg(currentWorkId, readerIdx, h > 0 ? window.scrollY / h : 0); }, 800);
     });
 
-    let likes = {}, myLikes = new Set();
-    const likeCount = (id) => likes[id] || 0, likedByMe = (id) => myLikes.has(id);
-    function refreshReaderLike() { const b = document.getElementById('reader-like'); if (b && currentWorkId) b.textContent = `${likedByMe(currentWorkId) ? '♥' : '♡'} ${likeCount(currentWorkId)}`; }
-    async function toggleLike(id) {
+    /* الإعجاب لكل فصل وحده، وعدد الرواية هو مجموع إعجابات فصولها */
+    let likes = {}, myLikes = new Set(), chLikes = {}, myChLikes = new Set();
+    const likeCount = (id) => likes[id] || 0;
+    const chKey = (id, ch) => id + ':' + ch;
+    function refreshReaderLike() {
+      const b = document.getElementById('reader-like'); if (!b || !currentWorkId) return;
+      const k = chKey(currentWorkId, readerIdx);
+      b.textContent = `${myChLikes.has(k) ? '♥' : '♡'} ${chLikes[k] || 0}`;
+    }
+    async function loadLikes() {
+      const rows = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.from('chapter_likes').select('work_id,chapter,user_id').order('work_id').order('chapter').order('user_id').range(from, from + 999);
+        if (error) return console.warn(error);
+        rows.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+      likes = {}; myLikes = new Set(); chLikes = {}; myChLikes = new Set();
+      rows.forEach((x) => {
+        const k = chKey(x.work_id, x.chapter);
+        likes[x.work_id] = (likes[x.work_id] || 0) + 1; chLikes[k] = (chLikes[k] || 0) + 1;
+        if (user && x.user_id === user.id) { myLikes.add(x.work_id); myChLikes.add(k); }
+      });
+    }
+    let likeBusy = false;
+    async function toggleChapterLike() {
+      if (!currentWorkId) return;
       if (!sb || !user) { showToast('سجّلي الدخول للإعجاب'); return switchTab('auth'); }
-      if (myLikes.has(id)) { await sb.from('work_likes').delete().eq('work_id', id).eq('user_id', user.id); myLikes.delete(id); likes[id] = Math.max(0, (likes[id] || 1) - 1); }
-      else { const { error } = await sb.from('work_likes').insert({ work_id: id, user_id: user.id }); if (error) return showToast(error.message); myLikes.add(id); likes[id] = (likes[id] || 0) + 1; }
-      renderLibrary(); refreshReaderLike();
+      if (likeBusy) return; likeBusy = true;
+      const id = currentWorkId, ch = readerIdx, on = myChLikes.has(chKey(id, ch));
+      const { error } = on
+        ? await sb.from('chapter_likes').delete().eq('work_id', id).eq('chapter', ch).eq('user_id', user.id)
+        : await sb.from('chapter_likes').insert({ work_id: id, chapter: ch, user_id: user.id });
+      likeBusy = false;
+      if (error) return showToast(error.message);
+      await loadLikes(); refreshReaderLike(); renderLibrary();
     }
     function bumpRead(id) {
       if (!sb) return; const k = 'athar_read_' + id;
