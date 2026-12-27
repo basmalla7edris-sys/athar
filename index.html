@@ -466,6 +466,14 @@
 <body>
   <div class="ornate-frame"></div>
   <div id="toast" class="toast"></div>
+  <div id="reset-modal" style="display:none;position:fixed;inset:0;z-index:9997;background:var(--bg-deep);align-items:center;justify-content:center;padding:16px">
+    <form id="reset-form" class="card" style="max-width:420px;width:100%;margin:0">
+      <h2>كلمة مرور جديدة</h2>
+      <label>كلمة المرور الجديدة (6 أحرف على الأقل)</label><input type="password" id="reset-pass" minlength="6" autocomplete="new-password" required />
+      <label>تأكيد كلمة المرور</label><input type="password" id="reset-pass2" minlength="6" autocomplete="new-password" required />
+      <button type="submit" class="btn btn-gold">حفظ</button> <button type="button" class="btn" onclick="document.getElementById('reset-modal').style.display='none'">إلغاء</button>
+    </form>
+  </div>
 
   <div class="container">
     <section id="splash-screen">
@@ -774,7 +782,7 @@
         <div class="card">
           <input type="text" id="lib-q" placeholder="ابحثي عن عنوان أو كاتب..." />
           <select id="lib-genre"></select>
-          <select id="lib-sort"><option value="new">الأحدث</option><option value="reads">الأكثر قراءة</option><option value="likes">الأكثر إعجابًا</option><option value="rec">مقترح لك</option><option value="off">المحمّلة للقراءة بدون إنترنت</option></select>
+          <select id="lib-sort"><option value="new">الأحدث</option><option value="done">المكتملة فقط</option><option value="ongoing">المستمرة فقط</option><option value="reads">الأكثر قراءة</option><option value="likes">الأكثر إعجابًا</option><option value="rec">مقترح لك</option><option value="off">المحمّلة للقراءة بدون إنترنت</option></select>
         </div>
         <div id="novels-grid" class="grid-2"></div>
       </section>
@@ -951,6 +959,8 @@
             <label>البريد الإلكتروني</label><input type="email" id="auth-email" required />
             <label>كلمة المرور (6 أحرف على الأقل)</label><input type="password" id="auth-pass" minlength="6" required />
             <div id="auth-name-wrap" style="display:none"><label>اسم المستخدم (يظهر للجميع)</label><input type="text" id="auth-name" placeholder="3 أحرف على الأقل" /></div>
+            <label id="auth-agree-wrap" style="display:none;margin-bottom:14px"><input type="checkbox" id="auth-agree" style="width:auto;margin:0 0 0 8px" />أوافق على <a href="#" style="color:var(--gold-bright)" onclick="event.preventDefault();openLegal('policy')">القواعد وسياسة الاستخدام</a> وعمري 13 عامًا فأكثر</label>
+            <p id="auth-forgot" style="margin-bottom:12px"><a href="#" style="color:var(--gold-bright)" onclick="event.preventDefault();forgotPassword()">نسيت كلمة المرور؟</a></p>
             <button type="submit" class="btn btn-gold" id="auth-submit">دخول</button>
             <button type="button" class="btn" id="auth-toggle">ليس لدي حساب؟ إنشاء حساب</button>
           </form>
@@ -1162,7 +1172,7 @@
       grid.innerHTML = works.map((w) => `
         <div class="novel-item">
           <div>
-            ${w.cover ? `<img src="${w.cover}" alt="" style="width:90px;height:130px;object-fit:cover;border-radius:6px;float:right;margin-left:10px">` : ''}<span class="badge">${escapeHtml(w.workType || 'رواية')} • ${escapeHtml(w.genre || 'أدب')}</span> ${tagsHtml(w)}
+            ${w.cover ? `<img src="${w.cover}" alt="" style="width:90px;height:130px;object-fit:cover;border-radius:6px;float:right;margin-left:10px">` : ''}<span class="badge">${escapeHtml(w.workType || 'رواية')} • ${escapeHtml(w.genre || 'أدب')}</span> ${stBadge(w)} ${tagsHtml(w)}
             <h3>${escapeHtml(w.title)}</h3>
             <p>بقلم: <strong ${w.userId ? `style="cursor:pointer;text-decoration:underline" onclick="openProfile('${w.userId}')"` : ''}>${escapeHtml(w.author)}</strong>${vb(w.userId)}${w.ageRating && w.ageRating !== 'all' ? ' <span class="badge">+' + w.ageRating + '</span>' : ''}</p>
             <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml((w.content || '').slice(0, 130))}...</p>
@@ -1265,6 +1275,7 @@
       document.getElementById('toggle-author-mode-btn').textContent = 'تفعيل وضع الكاتب';
       document.getElementById('reader-title').textContent = work.title;
       document.getElementById('reader-meta').innerHTML = `الكاتب / الكاتبة: ${escapeHtml(work.author)}${vb(work.userId)} — ${escapeHtml(work.workType || 'رواية')} — التصنيف: ${escapeHtml(work.genre || 'أدب')}`;
+      document.getElementById('reader-meta').insertAdjacentHTML('beforeend', ' ' + stBadge(work));
       readerChapters = parseChapters(work.content);
       const sp = getProg(work.id);
       showChapter(work, sp.ch, sp.pct);
@@ -1538,10 +1549,12 @@
     /* ===== Supabase: الصق بيانات مشروعك هنا ===== */
     const SB_URL = 'https://igeacejspfomvoricjmu.supabase.co';
     const SB_KEY = 'sb_publishable_qkSQRfMfZhBG4ZUf6m0vPg_95PfiMay';
+    const AUTH_HASH = location.hash;
     const sb = (window.supabase && SB_URL.startsWith('https://')) ? supabase.createClient(SB_URL, SB_KEY) : null;
+    if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') setTimeout(() => { document.getElementById('reset-modal').style.display = 'flex'; }, 0); });
     const sha = async (t) => 'h:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
     async function passOk(entered, expected) { return expected.startsWith('h:') ? (await sha(entered)) === expected : entered === expected; }
-    const toWork = (r) => ({ id: r.id, title: r.title, author: r.author, workType: r.work_type, genre: r.genre, passcode: r.passcode, note: r.note, content: r.content, status: r.status, submittedAt: r.created_at, userId: r.user_id, ageRating: r.age_rating, reads: r.reads, updatedAt: r.updated_at, tags: Array.isArray(r.tags) ? r.tags.filter((t) => typeof t === 'string') : [], cover: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(r.cover || '') ? r.cover : '' });
+    const toWork = (r) => ({ id: r.id, title: r.title, author: r.author, workType: r.work_type, genre: r.genre, passcode: r.passcode, note: r.note, content: r.content, status: r.status, submittedAt: r.created_at, userId: r.user_id, completed: !!r.completed, ageRating: r.age_rating, reads: r.reads, updatedAt: r.updated_at, tags: Array.isArray(r.tags) ? r.tags.filter((t) => typeof t === 'string') : [], cover: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(r.cover || '') ? r.cover : '' });
     async function cloudSaveWork(w) {
       if (!sb) return;
       const { error } = await sb.from('works').insert({ id: w.id, title: w.title, author: w.author, work_type: w.workType, genre: w.genre, age_rating: w.ageRating, tags: w.tags || [], cover: w.cover || null, user_id: user && user.id, passcode: await sha(w.passcode), note: w.note, content: w.content, status: 'pending' });
@@ -1630,6 +1643,8 @@
     document.getElementById('auth-toggle').addEventListener('click', () => {
       signupMode = !signupMode;
       document.getElementById('auth-name-wrap').style.display = signupMode ? 'block' : 'none';
+      document.getElementById('auth-agree-wrap').style.display = signupMode ? 'block' : 'none';
+      document.getElementById('auth-forgot').style.display = signupMode ? 'none' : 'block';
       document.getElementById('auth-title').textContent = signupMode ? 'إنشاء حساب جديد' : 'تسجيل الدخول';
       document.getElementById('auth-submit').textContent = signupMode ? 'إنشاء الحساب' : 'دخول';
       document.getElementById('auth-toggle').textContent = signupMode ? 'لدي حساب؟ تسجيل الدخول' : 'ليس لدي حساب؟ إنشاء حساب';
@@ -1639,9 +1654,10 @@
       if (!sb) return showToast('الموقع غير مربوط بقاعدة البيانات');
       const email = document.getElementById('auth-email').value.trim(), password = document.getElementById('auth-pass').value;
       if (signupMode) {
+        if (!document.getElementById('auth-agree').checked) return showToast('يجب الموافقة على القواعد أولًا');
         const username = document.getElementById('auth-name').value.trim();
         if (!USERNAME_RE.test(username)) return showToast('اسم المستخدم من 3 إلى 30 حرفًا (حروف وأرقام ومسافة و _ - .)');
-        const { data, error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
+        const { data, error } = await sb.auth.signUp({ email, password, options: { data: { username, terms_accepted_at: new Date().toISOString() } } });
         if (error) return showToast(/database/i.test(error.message) ? 'اسم المستخدم مستخدم بالفعل' : error.message);
         if (!data.session) return showToast('تم إنشاء الحساب؛ أكّدي بريدك ثم سجّلي الدخول');
       } else {
@@ -1889,6 +1905,8 @@
       if (q) l = l.filter((w) => (w.title + ' ' + w.author + ' ' + (w.genre || '') + ' ' + (w.tags || []).join(' ')).includes(q));
       if (g) l = l.filter((w) => w.genre === g);
       if (so === 'off') l = l.filter((w) => offIds.has(w.id));
+      if (so === 'done') l = l.filter((w) => isNovel(w) && w.completed);
+      if (so === 'ongoing') l = l.filter((w) => isNovel(w) && !w.completed);
       const t = (w) => new Date(w.submittedAt || 0).getTime();
       if (so === 'reads') l.sort((a, b) => (b.reads || 0) - (a.reads || 0));
       else if (so === 'likes') l.sort((a, b) => likeCount(b.id) - likeCount(a.id));
@@ -2292,7 +2310,7 @@
       if (cloud && curList) works = works.filter((w) => libList[w.id] === curList);
       document.getElementById('mylib-lists').innerHTML = cloud ? `<div class="card"><button class="btn ${!curList ? 'btn-gold' : ''}" onclick="setCurList('')">الكل</button> ${myLists.map((l) => `<button class="btn ${curList === l.id ? 'btn-gold' : ''}" onclick="setCurList('${l.id}')">${escapeHtml(l.name)}</button>`).join(' ')} <button class="btn" onclick="newList()">＋ قائمة</button>${curList ? ' <button class="btn btn-reject" onclick="delList()">حذف القائمة</button>' : ''}</div>` : '';
       document.getElementById('mylib-grid').innerHTML = works.length ? works.map((w) => `
-        <div class="novel-item"><div>${coverImg(w, 60, 86)}<span class="badge">${escapeHtml(w.workType || 'رواية')}</span> ${tagsHtml(w)}
+        <div class="novel-item"><div>${coverImg(w, 60, 86)}<span class="badge">${escapeHtml(w.workType || 'رواية')}</span> ${stBadge(w)} ${tagsHtml(w)}
         <h3>${escapeHtml(w.title)}</h3><p>بقلم: <strong>${escapeHtml(w.author)}</strong>${vb(w.userId)}</p></div>
         <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">قراءة</button>
         <button class="btn btn-reject" onclick="toggleLib('${w.id}')">إزالة</button>
@@ -2573,7 +2591,7 @@
       const [a, b, w] = await Promise.all([
         sb.from('follows').select('follower_id').eq('followed_id', viewing),
         sb.from('follows').select('followed_id').eq('follower_id', viewing),
-        sb.from('works').select('id,title,note,cover,reads,content,tags').eq('user_id', viewing).eq('status', 'approved').order('created_at', { ascending: false })]);
+        sb.from('works').select('*').eq('user_id', viewing).eq('status', 'approved').order('created_at', { ascending: false })]);
       const followers = (a.data || []).map((x) => x.follower_id), following = (b.data || []).map((x) => x.followed_id), works = w.data || [];
       const info = {}, ids = [...new Set([...followers, ...following])];
       if (ids.length) { const r = await sb.from('profiles').select('id,username,avatar').in('id', ids); (r.data || []).forEach((x) => info[x.id] = x); }
@@ -2590,7 +2608,7 @@
         <hr><h4>المتابعون</h4><div class="pf-avs">${followers.slice(0, 7).map((i) => `<a href="#" title="${escapeHtml((info[i] || {}).username || '')}" onclick="event.preventDefault();openProfile('${i}')">${avatarHtml((info[i] || {}).avatar, (info[i] || {}).username, 38)}</a>`).join('') || '<span class="st-meta">لا أحد بعد</span>'}${followers.length > 7 ? `<span class="pf-more" onclick="setProfTab('followers')">+${followers.length - 7}</span>` : ''}</div></div>`;
       const wk = works.length ? works.map((x) => `<div class="pf-work">${x.cover && AV_OK.test(x.cover) ? `<img class="pf-wc" src="${x.cover}" alt="">` : '<div class="pf-wc"></div>'}
         <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${x.reads || 0} • ♥ ${likeCount(x.id)} • ☰ ${parseChapters(x.content).length} فصل</div>
-        <p style="font-size:.9rem">${escapeHtml((x.note || '').slice(0, 160))}</p>${tagsHtml(x)}
+        <p style="font-size:.9rem">${escapeHtml((x.note || '').slice(0, 160))}</p>${stBadge(x)} ${tagsHtml(x)}
         <div><button class="btn btn-gold" onclick="openApprovedWork('${x.id}')">قراءة</button>${mine ? ` <button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل</button>` : ''}</div></div></div>`).join('') : '<p>لا قصص منشورة بعد.</p>';
       const all = getPublishedWorks();
       const lists = (mine && myLists.length) ? `<div class="card"><h3>قوائم القراءة</h3>${myLists.map((l) => { const wids = Object.keys(libList).filter((k) => libList[k] === l.id), cv = all.filter((x) => wids.includes(x.id)).slice(0, 5); return `<div><strong>${escapeHtml(l.name)}</strong> <span class="st-meta">${wids.length} عمل</span><div class="pf-covers">${cv.map((x) => x.cover ? `<img src="${x.cover}" alt="">` : '<div></div>').join('')}</div></div>`; }).join('')}</div>` : '';
@@ -2783,7 +2801,7 @@
       const isUp = (w) => w.updatedAt && (new Date(w.updatedAt) - new Date(w.submittedAt)) > 60000;
       const item = (w) => `<div class="hitem" onclick="openLatest('${w.id}')" title="${escapeHtml(w.title)}">
         <div class="hcover${w.cover ? '' : ' empty'}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : `<span>${escapeHtml(w.title)}</span>`}${isUp(w) ? '<em class="hnew">فصل جديد</em>' : ''}</div>
-        <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">👁 ${fmtNum(w.reads || 0)}</div></div>`;
+        <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">👁 ${fmtNum(w.reads || 0)}${w.completed ? ' • ✓ مكتملة' : ''}</div></div>`;
       upd.innerHTML = '<div class="hrow">' + all.slice().sort((a, b) => at(b) - at(a)).slice(0, 12).map(item).join('') + '</div>';
       nw.innerHTML = '<div class="hrow">' + all.slice().sort((a, b) => bt(b) - bt(a)).slice(0, 12).map(item).join('') + '</div>';
     }
@@ -2858,7 +2876,7 @@
       if (!formOpen) showStoriesView();
       if (!user || !profile) { sv.innerHTML = '<div class="card st-empty"><p>سجّلي الدخول لتبدئي الكتابة.</p><button class="btn btn-gold" onclick="switchTab(\'auth\')">تسجيل الدخول</button></div>'; return; }
       const [w, q, dr] = await Promise.all([
-        sb.from('works').select('id,title,status,content,cover,reads,created_at,updated_at').eq('user_id', user.id).order('created_at', { ascending: false }),
+        sb.from('works').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
         sb.from('chapter_queue').select('*').eq('user_id', user.id).in('status', ['pending', 'approved']).order('created_at'),
         sb.from('drafts').select('*').eq('user_id', user.id).order('updated_at', { ascending: false })]);
       const data = w.data || [], qBy = {}, dBy = {}; myWorksCache = {}; data.forEach((x) => myWorksCache[x.id] = x);
@@ -2879,12 +2897,12 @@
         const cover = coverImg({ cover: AV_OK.test(x.cover || '') ? x.cover : '' }, 100, 140) || '<div style="width:100px;height:140px;border-radius:8px;background:var(--bg-deep)"></div>';
         return `<div class="sw-row">
           <div class="sw-main">${cover}<div><h3>${escapeHtml(x.title)}</h3>
-            <div class="sw-sub">${label}${nd ? ' - ' + nd + ' مسودة' : ''}</div>
+            <div class="sw-sub">${label}${nd ? ' - ' + nd + ' مسودة' : ''}</div>${stBadge(x)}
             <div class="st-meta">تم التحديث ${dt}</div>
             <div class="st-meta">💬 ${cmc[x.id] || 0} &nbsp; ★ ${likeCount(x.id)} &nbsp; 👁 ${x.reads || 0}</div></div></div>
           <div class="sw-actions">
             ${ok ? `<details class="sw-menu"><summary class="btn btn-gold">واصل الكتابة ⌄</summary><div><button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل جديد</button><button class="btn" onclick="startEdit('${x.id}')">تعديل بيانات القصة</button></div></details>` : ''}
-            <button class="btn" onclick="toggleStats('${x.id}')">الإحصائيات</button>
+            <button class="btn" onclick="toggleStats('${x.id}')">الإحصائيات</button>${ok && isNovel(x) ? ` <button class="btn" onclick="setCompleted('${x.id}', ${!x.completed})">${x.completed ? 'إعادتها إلى مستمرة' : 'تحديد كمكتملة'}</button>` : ''}
             ${ok ? `<button class="btn" onclick="shareWork('${x.id}')">شارك</button>` : ''}
             <details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="previewMyWork('${x.id}')">معاينة</button>${ok ? `<button class="btn" onclick="setMyVisibility('${x.id}', false)">إلغاء النشر</button>` : ''}${unpub ? `<button class="btn btn-gold" onclick="setMyVisibility('${x.id}', true)">إعادة النشر</button>` : ''}<button class="btn btn-reject" onclick="deleteMyWork('${x.id}')">احذف القصة</button></div></details>
           </div>
@@ -2945,6 +2963,76 @@
     }
     function closeLegal() { document.getElementById('legal-modal').style.display = 'none'; }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLegal(); });
+    /* ===== حالة العمل ===== */
+    function isNovel(w) { return (w.workType || w.work_type || 'رواية') === 'رواية'; }
+    function stBadge(w) { return isNovel(w) ? `<span class="badge">${w.completed ? '✓ مكتملة' : '✎ مستمرة'}</span>` : ''; }
+    async function setCompleted(id, done) {
+      const { error } = await sb.rpc('set_work_completed', { wid: id, done });
+      if (error) return showToast(error.message);
+      showToast(done ? 'أصبحت القصة مكتملة' : 'أصبحت القصة مستمرة'); await cloudPull(); renderMyWorks();
+    }
+
+    /* ===== نسيت كلمة المرور ===== */
+    async function forgotPassword() {
+      if (!sb) return showToast('الموقع غير مربوط بقاعدة البيانات');
+      const input = document.getElementById('auth-email'), email = input.value.trim();
+      if (!email || !input.checkValidity()) { input.focus(); return showToast('اكتب بريدك في خانة البريد ثم اضغط مرة أخرى'); }
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      showToast(error ? 'تعذّر الإرسال، حاول بعد قليل' : 'إن كان البريد مسجّلًا فسيصلك رابط الاستعادة');
+    }
+    document.getElementById('reset-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p = document.getElementById('reset-pass').value;
+      if (p !== document.getElementById('reset-pass2').value) return showToast('كلمتا المرور غير متطابقتين');
+      const { error } = await sb.auth.updateUser({ password: p });
+      if (error) return showToast(error.message);
+      e.target.reset(); document.getElementById('reset-modal').style.display = 'none'; showToast('تم تغيير كلمة المرور');
+    });
+    if (/error_code=otp_expired/.test(AUTH_HASH)) setTimeout(() => showToast('انتهت صلاحية رابط الاستعادة، اطلب رابطًا جديدًا'), 300);
+
+    /* ===== زر الرجوع في الهاتف ===== */
+    let navCur = null, navRestoring = false;
+    const baseSwitchTab = switchTab;
+    switchTab = function (tab) {
+      baseSwitchTab(tab);
+      if (navRestoring) return;
+      const st = { tab, viewing: tab === 'profile' ? viewing : null, work: tab === 'reader' ? currentWorkId : null, prof: profTab };
+      if (navCur && navCur.tab === st.tab && navCur.viewing === st.viewing && navCur.work === st.work) return;
+      navCur = st; history.pushState(st, '');
+    };
+    function closeTopLayer() {
+      const full = document.querySelector('.ed-wrap.ed-fs');
+      if (full) { full.querySelector('.ed-full').click(); return true; }
+      for (const id of ['reset-modal', 'ed-preview', 'legal-modal', 'st-view', 'chapter-modal', 'contact-modal', 'settings-modal']) {
+        const el = document.getElementById(id);
+        if (el && getComputedStyle(el).display !== 'none') {
+          el.style.display = 'none';
+          if (id === 'chapter-modal') acDraftId = null;
+          if (id === 'st-view') loadStatuses();
+          return true;
+        }
+      }
+      if (formOpen && document.getElementById('tab-writer').classList.contains('active')) {
+        if (confirm('الخروج من صفحة القصة؟ ما لم تحفظه سيضيع.')) closeStoryForm();
+        return true;
+      }
+      return false;
+    }
+    window.addEventListener('popstate', (e) => {
+      const app = document.getElementById('main-app');
+      if (app.style.display === 'none') return;
+      if (closeTopLayer()) { history.pushState(navCur, ''); return; }
+      const st = e.state;
+      if (!st) { navCur = null; app.style.display = 'none'; document.getElementById('splash-screen').style.display = 'flex'; return; }
+      navRestoring = true; navCur = st;
+      if (st.tab === 'reader' && st.work) { openApprovedWork(st.work); switchTab('reader'); }
+      else {
+        if (st.tab === 'profile') { viewing = st.viewing; searchMode = !st.viewing; profTab = st.prof || 'about'; }
+        switchTab(st.tab);
+      }
+      navRestoring = false;
+    });
+
     if (sb) { loadUser(); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
 
     setDisplayMode(localStorage.getItem(DISPLAY_MODE_KEY) || 'night');
