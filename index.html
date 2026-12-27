@@ -847,6 +847,8 @@
                 <textarea id="note-input" rows="4" placeholder="عن ماذا تدور قصتك؟"></textarea>
                 <label>نوع القصة</label>
                 <select id="type-input"><option value="رواية">رواية</option><option value="قصة قصيرة">قصة قصيرة</option><option value="شعر">شعر</option><option value="خواطر">خواطر</option><option value="مقال">مقال</option></select>
+                <div id="status-wrap"><label>حالة القصة</label>
+                <select id="status-input"><option value="ongoing">مستمرة</option><option value="done">مكتملة</option></select></div>
                 <label>التصنيف الأدبي</label>
                 <select id="genre-input"><option value="رومانسي">رومانسي</option><option value="دراما">دراما</option><option value="فانتازيا">فانتازيا</option><option value="رعب وغموض">رعب وغموض</option><option value="خيال علمي">خيال علمي</option><option value="تاريخي">تاريخي</option><option value="اجتماعي">اجتماعي</option><option value="شعر وخواطر">شعر وخواطر</option><option value="أخرى">أخرى</option></select>
                 <label>الوسوم (افصلي بينها بفاصلة، حتى 5)</label>
@@ -1336,7 +1338,7 @@
       const pending = getPendingWorks();
       pending.unshift({
         id: 'pending-' + Date.now(),
-        author, title, workType, genre, passcode, note, content, ageRating: document.getElementById('age-input').value, tags: parseTags(document.getElementById('tags-input').value), cover: pendingCover,
+        author, title, workType, genre, passcode, note, content, completed: ['رواية', 'قصة قصيرة'].includes(workType) && document.getElementById('status-input').value === 'done', ageRating: document.getElementById('age-input').value, tags: parseTags(document.getElementById('tags-input').value), cover: pendingCover,
         status: 'pending_owner_review',
         submittedAt: new Date().toISOString()
       });
@@ -1557,7 +1559,7 @@
     const toWork = (r) => ({ id: r.id, title: r.title, author: r.author, workType: r.work_type, genre: r.genre, passcode: r.passcode, note: r.note, content: r.content, status: r.status, submittedAt: r.created_at, userId: r.user_id, completed: !!r.completed, ageRating: r.age_rating, reads: r.reads, updatedAt: r.updated_at, tags: Array.isArray(r.tags) ? r.tags.filter((t) => typeof t === 'string') : [], cover: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(r.cover || '') ? r.cover : '' });
     async function cloudSaveWork(w) {
       if (!sb) return;
-      const { error } = await sb.from('works').insert({ id: w.id, title: w.title, author: w.author, work_type: w.workType, genre: w.genre, age_rating: w.ageRating, tags: w.tags || [], cover: w.cover || null, user_id: user && user.id, passcode: await sha(w.passcode), note: w.note, content: w.content, status: 'pending' });
+      const { error } = await sb.from('works').insert({ id: w.id, title: w.title, author: w.author, work_type: w.workType, completed: !!w.completed, genre: w.genre, age_rating: w.ageRating, tags: w.tags || [], cover: w.cover || null, user_id: user && user.id, passcode: await sha(w.passcode), note: w.note, content: w.content, status: 'pending' });
       if (error) showToast('تعذّر الإرسال للسحابة: ' + error.message);
       else if (profile && isTrusted()) { showToast('تم نشر عملك مباشرة'); cloudPull(); }
     }
@@ -2170,7 +2172,7 @@
       return (w.tags || []).map((t) => `<a href="#" class="badge" onclick="event.preventDefault();document.getElementById('lib-q').value='${t}';switchTab('library');renderLibrary()">#${escapeHtml(t)}</a>`).join(' ');
     }
     /* --- مسودات في الحساب --- */
-    const DRF = ['first-title', 'title-input', 'type-input', 'genre-input', 'age-input', 'tags-input', 'note-input', 'content-input'];
+    const DRF = ['first-title', 'title-input', 'type-input', 'status-input', 'genre-input', 'age-input', 'tags-input', 'note-input', 'content-input'];
     async function draftList() {
       if (sb && user) { const { data } = await sb.from('drafts').select('*').eq('user_id', user.id).order('updated_at', { ascending: false }); return (data || []).map((x) => ({ id: x.id, ...x.data })); }
       return jget(DR_KEY, []);
@@ -2187,7 +2189,7 @@
     async function loadDraft(id) {
       const o = (await draftList()).find((x) => x.id === id); if (!o) return;
       DRF.forEach((k) => { const el = document.getElementById(k), v = o[k] || ''; if (el.tagName === 'SELECT') setSel(k, v || el.options[0].value); else el.value = v; });
-      showToast('تم تحميل المسودة');
+      syncStatusField(); showToast('تم تحميل المسودة');
     }
     async function delDraft(id) {
       if (sb && user) await sb.from('drafts').delete().eq('id', id); else jset(DR_KEY, jget(DR_KEY, []).filter((x) => x.id !== id));
@@ -2205,6 +2207,7 @@
       const f = (i) => document.getElementById(i);
       f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
       f('tags-input').value = (w.tags || []).join('، '); f('note-input').value = w.note || ''; f('content-input').value = w.content;
+      setSel('type-input', w.work_type || 'رواية'); f('status-input').value = w.completed ? 'done' : 'ongoing'; syncStatusField();
       editingId = id; setEditUI(true); openStoryForm(); switchTab('writer'); showToast('عدّلي ثم اضغطي حفظ التعديلات، وسيُرسل للمراجعة قبل نشره');
     }
     async function doEdit() {
@@ -2214,6 +2217,8 @@
       await sb.from('work_revisions').delete().eq('work_id', editingId).eq('user_id', user.id).eq('status', 'pending');
       const { error } = await sb.from('work_revisions').insert(row);
       if (error) return showToast(error.message);
+      const st = await sb.rpc('set_work_completed', { wid: editingId, done: f('status-input').value === 'done' });
+      if (st.error) showToast(st.error.message);
       if (!isTrusted()) notify('', `${profile.username} أرسل تعديلًا على «${row.title}» للمراجعة`, adminId, 'tab:reports');
       editingId = null; f('writer-form').reset(); pendingCover = ''; setEditUI(false);
       showToast(isTrusted() ? 'تم نشر التعديل مباشرة' : 'أُرسل التعديل للمراجعة وسيظهر بعد موافقة المالكة'); if (isTrusted()) await cloudPull(); closeStoryForm(); switchTab('writer');
@@ -2964,13 +2969,19 @@
     function closeLegal() { document.getElementById('legal-modal').style.display = 'none'; }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLegal(); });
     /* ===== حالة العمل ===== */
-    function isNovel(w) { return (w.workType || w.work_type || 'رواية') === 'رواية'; }
+    function isNovel(w) { return ['رواية', 'قصة قصيرة'].includes(w.workType || w.work_type || 'رواية'); }
     function stBadge(w) { return isNovel(w) ? `<span class="badge">${w.completed ? '✓ مكتملة' : '✎ مستمرة'}</span>` : ''; }
     async function setCompleted(id, done) {
       const { error } = await sb.rpc('set_work_completed', { wid: id, done });
       if (error) return showToast(error.message);
       showToast(done ? 'أصبحت القصة مكتملة' : 'أصبحت القصة مستمرة'); await cloudPull(); renderMyWorks();
     }
+
+    function syncStatusField() {
+      document.getElementById('status-wrap').style.display = isNovel({ workType: document.getElementById('type-input').value }) ? '' : 'none';
+    }
+    document.getElementById('type-input').addEventListener('change', syncStatusField);
+    document.getElementById('writer-form').addEventListener('reset', () => setTimeout(syncStatusField, 0));
 
     /* ===== نسيت كلمة المرور ===== */
     async function forgotPassword() {
