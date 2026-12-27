@@ -1048,6 +1048,23 @@
         </div>
         <div id="st-strip"></div>
       </section>
+      <style>
+        .st-bars { display: flex; gap: 4px; margin-bottom: 10px; } .st-bars i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.35); } .st-bars i.on { background: #fff; }
+        .st-bottom { display: flex; align-items: center; gap: 8px; width: 100%; } .st-bottom input { flex: 1; min-width: 0; margin: 0; border-radius: 999px; }
+        .st-ic { width: 44px; height: 44px; flex: none; border: none; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; cursor: pointer; } .st-ic.liked { color: #ff4d6d; }
+        .st-bars i { position: relative; overflow: hidden; }
+        .st-bars i.cur::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; background: #fff; animation: stFill 6s linear forwards; }
+        @keyframes stFill { from { width: 0; } to { width: 100%; } }
+        #st-view:has(#st-reply:focus) .st-bars i.cur::after, #st-view:has(#st-reply:not(:placeholder-shown)) .st-bars i.cur::after, #st-view:has(.st-menu[open]) .st-bars i.cur::after { animation-play-state: paused; }
+        #st-view.paused .st-bars i.cur::after { animation-play-state: paused; }
+        .st-head { display: flex; align-items: center; gap: 10px; text-align: left; }
+        .st-who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.4; } .st-who span { font-size: .8rem; opacity: .8; }
+        .st-hbtn, .st-menu summary { background: none; border: none; color: #fff; font-size: 1.7rem; cursor: pointer; padding: 0 6px; list-style: none; } .st-menu summary::-webkit-details-marker { display: none; }
+        .st-menu { position: relative; } .st-menu > div { position: absolute; top: 100%; right: 0; background: var(--bg-card); border: 1px solid var(--border-ornate); border-radius: 10px; padding: 8px; white-space: nowrap; z-index: 5; }
+        .st-ring.seg { position: relative; border-color: transparent; }
+        .st-ring.seg::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: var(--seg); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+        #st-view { user-select: none; -webkit-tap-highlight-color: transparent; }
+      </style>
       <div id="st-view" style="display:none;position:fixed;inset:0;z-index:9999"></div>
 
       <section id="tab-mylib" class="section">
@@ -1779,10 +1796,11 @@
       if (ids.length) { const q = await sb.from('profiles').select('id,username,avatar').in('id', ids); (q.data || []).forEach((x) => { names[x.id] = x.username; avs[x.id] = x.avatar; }); }
       const unseen = (id) => stGroups[id].some((x) => !stSeen.has(x.id) && x.user_id !== user.id);
       ids.sort((a, b) => (a === user.id ? -1 : b === user.id ? 1 : unseen(b) - unseen(a)));
-      strip.innerHTML = ids.length ? '<div class="card" style="display:flex;gap:14px;flex-wrap:wrap">' + ids.map((id) => `<div style="text-align:center;cursor:pointer" onclick="viewStatus('${id}')"><span class="st-ring ${unseen(id) || id === user.id ? '' : 'seen'}">${avatarHtml(id === user.id ? profile && profile.avatar : avs[id], id === user.id ? profile && profile.username : names[id], 56)}</span><div class="st-meta">${id === user.id ? 'حالتي' : escapeHtml(names[id] || '؟') + vb(id)}</div></div>`).join('') + '</div>'
+      strip.innerHTML = ids.length ? '<div class="card" style="display:flex;gap:14px;flex-wrap:wrap">' + ids.map((id) => `<div style="text-align:center;cursor:pointer" onclick="viewStatus('${id}')"><span ${ringAttrs(stGroups[id].map((x) => id === user.id || !stSeen.has(x.id)))}>${avatarHtml(id === user.id ? profile && profile.avatar : avs[id], id === user.id ? profile && profile.username : names[id], 56)}</span><div class="st-meta">${id === user.id ? 'حالتي' : escapeHtml(names[id] || '؟') + vb(id)}</div></div>`).join('') + '</div>'
         : '<div class="card"><p>لا حالات حالياً. تابعي أعضاء لترين حالاتهم.</p></div>';
     }
-    function viewStatus(uid) { stList = stGroups[uid] || []; stIdx = 0; showSt(); }
+    var stWho = {}, ringSegs = {};
+    function viewStatus(uid) { stWho = {}; stList = stGroups[uid] || []; stIdx = 0; showSt(); }
     async function showSt() {
       const v = document.getElementById('st-view'), s = stList[stIdx];
       if (!s) { v.style.display = 'none'; loadStatuses(); return; }
@@ -1793,13 +1811,32 @@
         setTimeout(() => paintStatusLike(s.id, true), 0); extra = `<div id="st-like"></div><p>شاهدها: ${nm.length ? nm.map(escapeHtml).join('، ') : 'لا أحد بعد'}</p><button class="btn btn-reject" onclick="delSt(${jsArg(s.id)})">حذف</button>`;
       } else { sb.from('status_views').insert({ status_id: s.id, viewer_id: user.id }); ringMap[s.user_id] = stList.some((x, n) => n > stIdx && !stSeen.has(x.id)); stSeen.add(s.id);
         setTimeout(() => paintStatusLike(s.id, false), 0);
-        extra = `<div id="st-like" style="margin-bottom:8px"></div><div style="display:flex;gap:6px;margin-bottom:8px"><input type="text" id="st-reply" maxlength="300" placeholder="رد على الحالة..." style="margin:0" /><button class="btn btn-gold" onclick="replyStatus()">إرسال</button></div><button class="btn" onclick="reportIt('status',${jsArg(s.id)})">إبلاغ</button>`; }
-      v.style.display = 'flex';
+        extra = `<div class="st-bottom" dir="rtl"><span id="st-like"><button type="button" class="st-ic" aria-label="إعجاب">♡</button></span><input type="text" id="st-reply" maxlength="300" placeholder="رد على الحالة..." enterkeyhint="send" onkeydown="if(event.key==='Enter')replyStatus()" /><button type="button" class="st-ic" onclick="replyStatus()" aria-label="إرسال" title="إرسال"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="transform:scaleX(-1)"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>`; }
+      if (!stWho[s.user_id]) { const q = await sb.from('profiles').select('username,avatar').eq('id', s.user_id).maybeSingle(); stWho[s.user_id] = q.data || {}; }
+      if (stList[stIdx] !== s) return; // ضغط المستخدم للتالي أثناء التحميل
+      v.style.display = 'flex'; v.classList.remove('paused');
       v.style.cssText += `;background:${s.bg};color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:20px;text-align:center`;
-      v.innerHTML = `<div style="width:100%;display:flex;justify-content:space-between"><span>${stAgo(s.created_at)} (${stIdx + 1}/${stList.length})</span><button class="btn" onclick="stIdx=stList.length;showSt()">إغلاق ✕</button></div>
-        <div style="font-size:${s.image ? '1.1rem' : '1.6rem'};line-height:1.8;max-width:600px;white-space:pre-wrap">${s.image && AV_OK.test(s.image) ? `<img src="${s.image}" alt="" style="max-width:100%;max-height:60vh;border-radius:10px;display:block;margin:0 auto 10px">` : ''}${s.image && s.text === '📷' ? '' : escapeHtml(s.text)}</div>
-        <div>${extra}<div style="margin-top:10px"><button class="btn" onclick="stIdx=Math.max(0,stIdx-1);showSt()">السابق</button> <button class="btn" onclick="stIdx++;showSt()">التالي</button></div></div>`;
+      const who = stWho[s.user_id];
+      if (!mine && ringSegs[s.user_id]) ringSegs[s.user_id][stIdx] = false;
+      v.innerHTML = `<div style="width:100%"><div class="st-bars" dir="ltr">${stList.map((x, n) => `<i class="${n < stIdx ? 'on' : n === stIdx ? 'cur' : ''}"></i>`).join('')}</div>
+        <div class="st-head" dir="ltr"><button type="button" class="st-hbtn" onclick="stIdx=stList.length;showSt()" aria-label="رجوع">←</button>${avatarHtml(who.avatar, who.username, 42)}<div class="st-who"><strong dir="auto">${escapeHtml(who.username || '؟')}</strong><span dir="rtl">${stAgo(s.created_at)}</span></div>${mine ? '' : `<details class="st-menu"><summary aria-label="المزيد">⋮</summary><div dir="rtl"><button type="button" class="btn" onclick="this.closest('details').open=false;reportIt('status',${jsArg(s.id)})">إبلاغ</button></div></details>`}</div></div>
+        <div style="margin:auto 0;font-size:${s.image ? '1.1rem' : '1.6rem'};line-height:1.8;max-width:600px;white-space:pre-wrap">${s.image && AV_OK.test(s.image) ? `<img src="${s.image}" alt="" style="max-width:100%;max-height:60vh;border-radius:10px;display:block;margin:0 auto 10px">` : ''}${s.image && s.text === '📷' ? '' : escapeHtml(s.text)}</div>
+        <div style="width:100%;max-width:600px">${extra}</div>`;
     }
+    // انتهاء شريط الحالة الحالية ينقل للتالية
+    document.getElementById('st-view').addEventListener('animationend', (e) => { if (e.animationName === 'stFill') { stIdx++; showSt(); } });
+    // التنقل بالنقر: يمين الشاشة للتالي، ويسارها للسابق
+    let stTyping = false;
+    document.getElementById('st-view').addEventListener('pointerdown', () => { stTyping = !!document.activeElement && document.activeElement.id === 'st-reply'; });
+    document.getElementById('st-view').addEventListener('click', (e) => {
+      if (e.target.closest('button, input, a, summary, .st-bottom')) return;
+      const menu = document.querySelector('#st-view .st-menu[open]'); if (menu) { menu.open = false; return; }
+      if (stTyping) { stTyping = false; const r = document.getElementById('st-reply'); if (r) r.blur(); return; }
+      const view = document.getElementById('st-view'), x = e.clientX / window.innerWidth;
+      if (x > 1 / 3 && x < 2 / 3) { view.classList.toggle('paused'); return; } // النص: إيقاف/تشغيل
+      if (x > 1 / 2) stIdx++; else if (stIdx > 0) stIdx--; else return;
+      showSt();
+    });
     let stImage = '';
     function clearStImage() { stImage = ''; document.getElementById('st-file').value = ''; document.getElementById('st-preview').style.display = 'none'; }
     document.getElementById('st-file').addEventListener('change', (e) => {
@@ -3256,14 +3293,22 @@
     async function loadRings() {
       if (!user) return;
       const [r, v] = await Promise.all([
-        sb.from('statuses').select('id,user_id').gt('created_at', new Date(Date.now() - 864e5).toISOString()),
+        sb.from('statuses').select('id,user_id').gt('created_at', new Date(Date.now() - 864e5).toISOString()).order('created_at'),
         sb.from('status_views').select('status_id').eq('viewer_id', user.id)]);
       const seen = new Set((v.data || []).map((x) => x.status_id));
-      ringMap = {};
-      (r.data || []).forEach((x) => { ringMap[x.user_id] = ringMap[x.user_id] || x.user_id === user.id || !seen.has(x.id); });
+      ringMap = {}; ringSegs = {};
+      (r.data || []).forEach((x) => { (ringSegs[x.user_id] = ringSegs[x.user_id] || []).push(x.user_id === user.id || !seen.has(x.id)); ringMap[x.user_id] = ringMap[x.user_id] || x.user_id === user.id || !seen.has(x.id); });
+    }
+    // دائرة مقسمة على عدد الحالات: أخضر للجديدة ورمادي للمشاهدة
+    function ringAttrs(flags) {
+      const n = flags.length;
+      if (n < 2) return `class="st-ring ${flags[0] ? '' : 'seen'}"`;
+      const size = 360 / n, gap = Math.min(10, size / 4);
+      const parts = flags.map((f, k) => `transparent ${k * size}deg ${k * size + gap}deg, ${f ? '#25d366' : '#8886'} ${k * size + gap}deg ${(k + 1) * size}deg`);
+      return `class="st-ring seg" style="--seg:conic-gradient(${parts.join(',')})"`;
     }
     function ringed(id, html) {
-      return id in ringMap ? `<span class="st-ring ${ringMap[id] ? '' : 'seen'}" title="عرض الحالة" onclick="event.stopPropagation();openStatusOf('${safeId(id)}')">${html}</span>` : html;
+      return id in ringMap ? `<span ${ringAttrs(ringSegs[id] || [ringMap[id]])} title="عرض الحالة" onclick="event.stopPropagation();openStatusOf('${safeId(id)}')">${html}</span>` : html;
     }
     async function openStatusOf(uid) {
       const [r, v] = await Promise.all([
@@ -3308,7 +3353,7 @@
       if (mine && data.length) { const q = await sb.from('profiles').select('username').in('id', data.map((x) => x.user_id)); names = (q.data || []).map((x) => x.username); }
       const box = document.getElementById('st-like'), cur = stList[stIdx]; if (!box || !cur || cur.id !== id) return;
       if (mine) box.textContent = names.length ? `♥ ${names.length}: ${names.join('، ')}` : '♡ لا إعجابات بعد';
-      else { const on = data.some((x) => x.user_id === user.id); box.innerHTML = `<button class="btn" onclick="likeStatus(${on})">${on ? '♥ أعجبني' : '♡ إعجاب'}</button>`; }
+      else { const on = data.some((x) => x.user_id === user.id); box.innerHTML = `<button type="button" class="st-ic ${on ? 'liked' : ''}" onclick="likeStatus(${on})" aria-label="إعجاب">${on ? '♥' : '♡'}</button>`; }
     }
     async function likeStatus(on) {
       const st = stList[stIdx]; if (!st) return;
