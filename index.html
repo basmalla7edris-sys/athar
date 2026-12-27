@@ -983,8 +983,8 @@
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0">
-            <button id="reader-like" class="btn btn-gold" onclick="toggleChapterLike()">♡ 0</button>
-            <button class="btn" onclick="if(currentWorkId) toggleLib(currentWorkId)">☆ حفظ في مكتبتي</button>
+            <button id="reader-like" class="btn btn-gold" onclick="toggleChapterLike()">☆ 0</button>
+            <button class="btn" onclick="if(currentWorkId) toggleLib(currentWorkId)">＋ حفظ في مكتبتي</button>
             <button class="btn" onclick="setDisplayMode('reading')">وضع قراءة مريح</button>
             <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
             <button type="button" class="btn" onclick="shareChapter()">🔗 مشاركة الفصل</button>
@@ -2020,7 +2020,7 @@
     function refreshReaderLike() {
       const b = document.getElementById('reader-like'); if (!b || !currentWorkId) return;
       const k = chKey(currentWorkId, readerIdx);
-      b.textContent = `${myChLikes.has(k) ? '♥' : '♡'} ${chLikes[k] || 0}`;
+      b.textContent = `${myChLikes.has(k) ? '★' : '☆'} ${chLikes[k] || 0}`;
     }
     async function loadLikes() {
       const rows = [];
