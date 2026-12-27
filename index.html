@@ -610,6 +610,16 @@
         </div>
       </div>
 
+      <style>#consent-ok:disabled { opacity: .4; cursor: not-allowed; }</style>
+      <div id="consent-modal" style="display:none;position:fixed;inset:0;z-index:10001;background:var(--bg-deep);overflow:auto;padding:16px">
+        <div class="card" style="max-width:720px;margin:0 auto">
+          <div id="consent-body" class="legal-body" style="max-height:52vh;overflow:auto;border:1px solid var(--border-ornate);border-radius:12px;padding:12px;margin-bottom:14px"></div>
+          <label style="display:block;margin-bottom:10px"><input type="checkbox" id="consent-terms" style="width:auto;margin:0 0 0 8px" />قرأت سياسة الاستخدام وأوافق على الشروط</label>
+          <label style="display:block;margin-bottom:14px"><input type="checkbox" id="consent-age" style="width:auto;margin:0 0 0 8px" />أؤكد أن عمري 13 عامًا أو أكثر</label>
+          <button type="button" class="btn btn-gold" id="consent-ok" disabled>موافقة وإنشاء الحساب</button> <button type="button" class="btn" onclick="document.getElementById('consent-modal').style.display='none'">إلغاء</button>
+        </div>
+      </div>
+
       <div id="legal-modal" style="display:none;position:fixed;inset:0;z-index:10001;background:var(--bg-deep);overflow:auto;padding:16px">
         <div style="max-width:760px;margin:0 auto">
           <p style="text-align:center"><button class="btn btn-gold" type="button" onclick="closeLegal()">إغلاق</button></p>
@@ -995,7 +1005,7 @@
             <label>البريد الإلكتروني</label><input type="email" id="auth-email" required />
             <label>كلمة المرور (6 أحرف على الأقل)</label><input type="password" id="auth-pass" minlength="6" required />
             <div id="auth-name-wrap" style="display:none"><label>اسم المستخدم (يظهر للجميع)</label><input type="text" id="auth-name" placeholder="3 أحرف على الأقل" /></div>
-            <label id="auth-agree-wrap" style="display:none;margin-bottom:14px"><input type="checkbox" id="auth-agree" style="width:auto;margin:0 0 0 8px" />أوافق على <a href="#" style="color:var(--gold-bright)" onclick="event.preventDefault();openLegal('policy')">القواعد وسياسة الاستخدام</a> وعمري 13 عامًا فأكثر</label>
+            <p id="auth-agree-wrap" class="st-meta" style="display:none;margin-bottom:14px">بعد الضغط على «إنشاء الحساب» ستظهر لك سياسة الاستخدام للموافقة عليها.</p>
             <p id="auth-forgot" style="margin-bottom:12px"><a href="#" style="color:var(--gold-bright)" onclick="event.preventDefault();forgotPassword()">نسيت كلمة المرور؟</a></p>
             <button type="submit" class="btn btn-gold" id="auth-submit">دخول</button>
             <button type="button" class="btn" id="auth-toggle">ليس لدي حساب؟ إنشاء حساب</button>
@@ -1671,9 +1681,10 @@
       if (!sb) return showToast('الموقع غير مربوط بقاعدة البيانات');
       const email = document.getElementById('auth-email').value.trim(), password = document.getElementById('auth-pass').value;
       if (signupMode) {
-        if (!document.getElementById('auth-agree').checked) return showToast('يجب الموافقة على القواعد أولًا');
         const username = document.getElementById('auth-name').value.trim();
         if (!USERNAME_RE.test(username)) return showToast('اسم المستخدم من 3 إلى 30 حرفًا (حروف وأرقام ومسافة و _ - .)');
+        if (!consentGiven) return openConsent();
+        consentGiven = false;
         const { data, error } = await sb.auth.signUp({ email, password, options: { data: { username, terms_accepted_at: new Date().toISOString() } } });
         if (error) return showToast(/database/i.test(error.message) ? 'اسم المستخدم مستخدم بالفعل' : error.message);
         if (!data.session) return showToast('تم إنشاء الحساب؛ أكّدي بريدك ثم سجّلي الدخول');
@@ -3057,6 +3068,19 @@
       document.getElementById('legal-body').innerHTML = ''; document.getElementById('legal-body').appendChild(t.content.cloneNode(true));
       const m = document.getElementById('legal-modal'); m.style.display = 'block'; m.scrollTop = 0;
     }
+    var consentGiven = false;
+    const consentBoxes = ['consent-terms', 'consent-age'].map((i) => document.getElementById(i));
+    function openConsent() {
+      const body = document.getElementById('consent-body');
+      body.innerHTML = ''; body.appendChild(document.getElementById('tpl-policy').content.cloneNode(true));
+      consentBoxes.forEach((c) => c.checked = false); document.getElementById('consent-ok').disabled = true;
+      const m = document.getElementById('consent-modal'); m.style.display = 'block'; m.scrollTop = 0; body.scrollTop = 0;
+    }
+    consentBoxes.forEach((c) => c.addEventListener('change', () => document.getElementById('consent-ok').disabled = !consentBoxes.every((x) => x.checked)));
+    document.getElementById('consent-ok').addEventListener('click', () => {
+      consentGiven = true; document.getElementById('consent-modal').style.display = 'none';
+      document.getElementById('auth-form').requestSubmit();
+    });
     function closeLegal() { document.getElementById('legal-modal').style.display = 'none'; }
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLegal(); });
     /* ===== تحميل خفيف: القوائم بلا نصوص، والنص عند الفتح ===== */
@@ -3362,7 +3386,7 @@
     function closeTopLayer() {
       const full = document.querySelector('.ed-wrap.ed-fs');
       if (full) { full.querySelector('.ed-full').click(); return true; }
-      for (const id of ['delacc-modal', 'reset-modal', 'ed-preview', 'legal-modal', 'st-view', 'chapter-modal', 'contact-modal', 'settings-modal']) {
+      for (const id of ['delacc-modal', 'consent-modal', 'reset-modal', 'ed-preview', 'legal-modal', 'st-view', 'chapter-modal', 'contact-modal', 'settings-modal']) {
         const el = document.getElementById(id);
         if (el && getComputedStyle(el).display !== 'none') {
           el.style.display = 'none';
