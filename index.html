@@ -962,6 +962,7 @@
             <button class="btn" onclick="if(currentWorkId) toggleLib(currentWorkId)">☆ حفظ في مكتبتي</button>
             <button class="btn" onclick="setDisplayMode('reading')">وضع قراءة مريح</button>
             <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
+            <button type="button" class="btn" onclick="shareChapter()">🔗 مشاركة الفصل</button>
             <button id="toggle-author-mode-btn" class="btn btn-purple">تفعيل وضع الكاتب</button>
           </div>
           <p id="copyright-notice" style="margin-top: 12px; font-size: 0.85rem; color: var(--gold-bright);"></p>
@@ -1309,7 +1310,7 @@
       document.getElementById('reader-meta').innerHTML = `الكاتب / الكاتبة: ${escapeHtml(work.author)}${vb(work.userId)} — ${escapeHtml(work.workType || 'رواية')} — التصنيف: ${escapeHtml(work.genre || 'أدب')}`;
       document.getElementById('reader-meta').insertAdjacentHTML('beforeend', ' ' + stBadge(work));
       readerChapters = parseChapters(work.content);
-      const sp = getProg(work.id);
+      const sp = pendingC !== null ? { ch: pendingC, pct: 0 } : getProg(work.id); pendingC = null;
       showChapter(work, sp.ch, sp.pct);
       document.getElementById('copyright-notice').textContent = `إشعار حقوق الملكية: نص معتمد ومملوك للكاتب/ة (${work.author}) عبر منصة أَثَر. يُمنع النسخ أو إعادة النشر لغير الكاتب.`;
       updateWatermark(work.author);
@@ -2693,6 +2694,7 @@
           ${ringed(viewing, `<span class="pf-av">${avatarHtml(p.avatar, p.username, 96)}</span>`)}
           <h2>${name}${vb(viewing)}</h2><div class="pf-handle">@${name}</div>
           ${fBtn}
+          <button type="button" class="btn" onclick="shareProfile('${viewing}')">🔗 مشاركة الملف</button>
           <div class="pf-stats"><span onclick="setProfTab('about')"><b>${works.length}</b>أعمال</span><span onclick="setProfTab('followers')"><b>${followers.length}</b>متابِعون</span><span onclick="setProfTab('following')"><b>${following.length}</b>يتابع</span></div>${p.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}
         </div>
         <div class="pf-tabs">${tab('about', 'عنّي')}${tab('followers', 'المتابعون')}${tab('following', 'يتابع')}</div>
@@ -2856,6 +2858,12 @@
     /* ===== إصلاحات ومزايا الدفعة الأخيرة ===== */
     const isTrusted = () => !!(profile && (profile.trusted || profile.is_admin));
     let pendingW = (() => { const v = new URLSearchParams(location.search).get('w'); return v && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null; })();
+    // رابط فصل (?w=..&c=..) أو ملف شخصي (?u=..)
+    var pendingC = null;
+    const linkQ = new URLSearchParams(location.search);
+    if (pendingW && /^[1-9]\d{0,3}$/.test(linkQ.get('c') || '')) pendingC = +linkQ.get('c') - 1;
+    const pendingU = /^[A-Za-z0-9_-]{1,64}$/.test(linkQ.get('u') || '') ? linkQ.get('u') : null;
+    if (pendingW || pendingU) history.replaceState(null, '', location.pathname);
     let acMode = 'new', acEditIdx = 0, acEditWork = null, myWorksCache = {};
     /* --- الخطوط --- */
     function applyReaderStyle() { applyFonts(); }
@@ -2936,11 +2944,19 @@
       showToast(pub ? 'تمت إعادة النشر' : 'تم إلغاء النشر'); await cloudPull(); renderMyWorks();
     }
     function previewMyWork(id) { const w = myWorksCache[id]; if (w) previewText(w.content); }
-    function shareWork(id) {
-      const w = myWorksCache[id], url = location.origin + '/?w=' + id;
-      if (navigator.share) navigator.share({ title: w ? w.title : 'أثر', text: 'اقرأ على أثر', url }).catch(() => {});
-      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => showToast('تم نسخ رابط القصة'));
+    /* ===== المشاركة ===== */
+    function shareLink(title, query) {
+      const url = location.origin + location.pathname + query;
+      const copy = () => { if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => showToast('تم نسخ الرابط')).catch(() => prompt('انسخ الرابط:', url)); else prompt('انسخ الرابط:', url); };
+      if (navigator.share) navigator.share({ title, url }).catch((e) => { if (e.name !== 'AbortError') copy(); });
+      else copy();
     }
+    function shareWork(id) { const w = myWorksCache[id]; shareLink(w ? w.title : 'أثر', '?w=' + id); }
+    function shareChapter() {
+      if (!currentWork || !currentWorkId) return showToast('افتح عملًا أولًا');
+      shareLink(`${currentWork.title} - ${(readerChapters[readerIdx] || {}).title || 'الفصل ' + (readerIdx + 1)}`, `?w=${currentWorkId}&c=${readerIdx + 1}`);
+    }
+    function shareProfile(id) { shareLink('ملف على أثر', '?u=' + id); }
     async function toggleStats(id) {
       const box = document.getElementById('stats-' + id); if (!box) return;
       if (box.style.display === 'block') { box.style.display = 'none'; return; }
@@ -3378,7 +3394,7 @@
 
     /* ===== البقاء في نفس الصفحة بعد التحديث ===== */
     document.getElementById('go-splash').addEventListener('click', () => { navCur = null; history.replaceState(null, ''); });
-    const saved = !pendingW && history.state && history.state.tab ? history.state : null;
+    const saved = !pendingW && !pendingU && history.state && history.state.tab ? history.state : null;
     function restorePage(st) {
       navRestoring = true; navCur = st;
       if (st.tab === 'profile') { viewing = st.viewing; searchMode = !st.viewing; profTab = st.prof || 'about'; }
@@ -3392,7 +3408,13 @@
       renderLibrary(); updatePendingBadge(); restorePage(saved);
     }
 
-    if (sb) { (saved ? loadUser().then(() => { if (navCur === saved && saved.tab !== 'reader') restorePage(saved); }) : loadUser()); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
+    if (pendingU && sb) {
+      document.getElementById('splash-screen').style.display = 'none';
+      document.getElementById('main-app').style.display = 'block';
+      renderLibrary(); openProfile(pendingU);
+    }
+
+    if (sb) { (saved ? loadUser().then(() => { if (navCur === saved && saved.tab !== 'reader') restorePage(saved); }) : loadUser().then(() => { if (pendingU && viewing === pendingU) renderProfile(); })); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
 
     setDisplayMode(localStorage.getItem(DISPLAY_MODE_KEY));
 
