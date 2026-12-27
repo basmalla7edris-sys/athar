@@ -441,6 +441,12 @@
     #tab-reader > .card { border: none; background: transparent; box-shadow: none; padding: 4px 0; }
     #tab-reader .reader-stage { border: none; background: transparent; box-shadow: none; border-radius: 0; padding: 8px 2px; }
     /* زر الثلاث نقاط: أعلى يسار الغلاف، وقائمته على يمينه */
+    .pf-hero { position: relative; margin-top: 12px; border-radius: 14px; padding: 56px 12px 16px; text-align: center; background-size: cover; background-position: center; }
+    .pf-hero h2, .pf-hero .pf-handle, .pf-hero .pf-stats, .pf-hero p { color: #fff; text-shadow: 0 1px 5px rgba(0,0,0,.8); }
+    .pf-hero h2 { margin: 6px 0 0; }
+    .pf-hero .pf-menu summary { background: rgba(0,0,0,.5); color: #fff; }
+    .pf-follow { display: block; margin: 12px auto 6px; min-width: 210px; padding: 11px 26px; border-radius: 8px; border: 1px solid rgba(255,255,255,.55); background: #3b291e; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .pf-follow.on { background: #2fa89a; border-color: #4cc3b4; }
     .pf-hero .pf-menu { position: absolute; top: 10px; left: 12px; z-index: 30; }
     .pf-hero .pf-menu > div { top: 0; left: calc(100% + 8px); right: auto; }
   </style>
@@ -2416,10 +2422,16 @@
       if (profTab === 'about') main = `<div class="card"><h3>قصص بقلم ${name}</h3><p class="st-meta">${works.length} قصة منشورة</p>${wk}</div>${mine ? '<div id="my-stats" class="card"></div>' : ''}${lists}`;
       else if (profTab === 'followers') main = `<div class="card"><h3>المتابعون (${followers.length})</h3>${followers.map((i) => `<p>${person(i, 36)}</p>`).join('') || '<p>لا أحد بعد.</p>'}</div>`;
       else main = `<div class="card"><h3>يتابع (${following.length})</h3>${following.map((i) => `<p>${person(i, 36)}</p>`).join('') || '<p>لا يتابع أحدًا بعد.</p>'}</div>`;
-      box.innerHTML = `<div class="pf-cover" style="background-image:${bn}">${mine ? '<button class="btn pf-camera" onclick="pickBanner()">📷 الغلاف</button>' : ''}</div>
-        <div class="pf-head"><span class="pf-av">${avatarHtml(p.avatar, p.username, 96)}</span><h2>${name}${vb(viewing)}</h2><div class="pf-handle">@${name}</div>
-        <div class="pf-stats"><span><b>${works.length}</b>أعمال</span><span><b>${followers.length}</b>متابِعون</span><span><b>${following.length}</b>يتابع</span></div>${p.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}</div>
-        <div class="pf-tabs">${tab('about', 'عنّي')}${tab('followers', 'المتابعون')}${tab('following', 'يتابع')}<span style="flex:1"></span>${followBtn}${menu}</div>
+      const heroBg = (p.banner && AV_OK.test(p.banner)) ? `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.65)), url('${p.banner}')` : 'linear-gradient(135deg, #3a2a1e, #1d140e)';
+      const fBtn = (!mine && user) ? `<button class="pf-follow ${isF ? 'on' : ''}" onclick="toggleFollow('${viewing}', ${isF})">${isF ? '✓ تتابعه' : '＋ متابعة'}</button>` : '';
+      box.innerHTML = `<div class="pf-hero" style="background-image:${heroBg}">
+          ${menu}${mine ? '<button class="btn pf-camera" onclick="pickBanner()">📷 الغلاف</button>' : ''}
+          <span class="pf-av">${avatarHtml(p.avatar, p.username, 96)}</span>
+          <h2>${name}${vb(viewing)}</h2><div class="pf-handle" dir="ltr">@${name}</div>
+          ${fBtn}
+          <div class="pf-stats"><span><b>${works.length}</b>أعمال</span><span><b>${followers.length}</b>متابِعون</span><span><b>${following.length}</b>يتابع</span></div>${p.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}
+        </div>
+        <div class="pf-tabs">${tab('about', 'عنّي')}${tab('followers', 'المتابعون')}${tab('following', 'يتابع')}</div>
         <div class="pf-body"><div>${side}</div><div>${main}</div></div>`;
       if (mine && profTab === 'about') loadMyStats();
     }
