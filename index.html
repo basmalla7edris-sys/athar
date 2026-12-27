@@ -3343,7 +3343,23 @@
       navRestoring = false;
     });
 
-    if (sb) { loadUser(); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
+    /* ===== البقاء في نفس الصفحة بعد التحديث ===== */
+    document.getElementById('go-splash').addEventListener('click', () => { navCur = null; history.replaceState(null, ''); });
+    const saved = !pendingW && history.state && history.state.tab ? history.state : null;
+    function restorePage(st) {
+      navRestoring = true; navCur = st;
+      if (st.tab === 'profile') { viewing = st.viewing; searchMode = !st.viewing; profTab = st.prof || 'about'; }
+      if (st.tab === 'reader' && st.work) { switchTab('reader'); openApprovedWork(st.work); }
+      else switchTab(st.tab);
+      navRestoring = false;
+    }
+    if (saved) {
+      document.getElementById('splash-screen').style.display = 'none';
+      document.getElementById('main-app').style.display = 'block';
+      renderLibrary(); updatePendingBadge(); restorePage(saved);
+    }
+
+    if (sb) { (saved ? loadUser().then(() => { if (navCur === saved && saved.tab !== 'reader') restorePage(saved); }) : loadUser()); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
 
     setDisplayMode(localStorage.getItem(DISPLAY_MODE_KEY));
 
