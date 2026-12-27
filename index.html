@@ -475,6 +475,15 @@
 <body>
   <div class="ornate-frame"></div>
   <div id="toast" class="toast"></div>
+  <div id="delacc-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:16px">
+    <form id="delacc-form" class="card" style="max-width:420px;width:100%;margin:0" onsubmit="event.preventDefault();confirmDeleteAccount()">
+      <h2>حذف الحساب</h2>
+      <p>سيتم حذف حسابك وقصصك وتعليقاتك ورسائلك نهائيًا، ولا يمكن استرجاعها.</p>
+      <label>اكتب كلمة المرور للتأكيد</label><input type="password" id="delacc-pass" autocomplete="current-password" required />
+      <button type="submit" class="btn btn-reject" id="delacc-ok">حذف حسابي نهائيًا</button> <button type="button" class="btn" onclick="document.getElementById('delacc-modal').style.display='none'">إلغاء</button>
+    </form>
+  </div>
+
   <div id="reset-modal" style="display:none;position:fixed;inset:0;z-index:9997;background:var(--bg-deep);align-items:center;justify-content:center;padding:16px">
     <form id="reset-form" class="card" style="max-width:420px;width:100%;margin:0">
       <h2>كلمة مرور جديدة</h2>
@@ -732,8 +741,9 @@
 <li>تظل الرسائل الخاصة متاحة لك وللطرف الآخر فقط، ولا تتم مراجعتها إلا عند وجود بلاغ جدي يستدعي التحقق من إساءة محتملة.</li>
 <li>نستعين بخدمات خارجية، مثل الاستضافة وقواعد البيانات والخطوط، لتشغيل الموقع وتقديم خدماته.</li>
 </ul>
-<h3>كيف تطلب حذف حسابك أو بياناتك؟</h3>
-<p>إذا رغبت في حذف حسابك أو طلب حذف بياناتك، يمكنك التواصل مع إدارة أثر من خلال قسم <strong>«تواصل معنا»</strong>.</p>
+<h3>كيف تحذف حسابك أو بياناتك؟</h3>
+<p>يمكنك حذف حسابك بنفسك: افتح ملفك الشخصي، ثم اضغط على النقاط الثلاث <strong>⋮</strong> واختر <strong>«حذف الحساب»</strong>، ثم أدخل كلمة مرورك للتأكيد. الحذف نهائي ولا يمكن التراجع عنه، ويشمل حسابك وقصصك وتعليقاتك ورسائلك.</p>
+<p>وإذا واجهتك مشكلة في الحذف، أو كان لديك طلب آخر يخص بياناتك، يمكنك التواصل مع إدارة أثر من خلال قسم <strong>«تواصل معنا»</strong>.</p>
 <hr />
 <h2>👶 ثامنًا: الحد الأدنى للعمر</h2>
 <p>يُسمح باستخدام موقع أثر لمن يبلغون <strong>13 عامًا فأكثر</strong>.</p>
@@ -2626,7 +2636,7 @@
       const bn = p.banner && AV_OK.test(p.banner) ? `url(${p.banner})` : 'none';
       const person = (id, z) => `<a href="#" onclick="event.preventDefault();openProfile('${id}')" style="text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:8px">${avatarHtml((info[id] || {}).avatar, (info[id] || {}).username, z)} <span>${escapeHtml((info[id] || {}).username || '؟')}</span>${vb(id)}</a>`;
       const menu = mine
-        ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="editBio()">تعديل النبذة</button><button class="btn" onclick="renameMe()">تغيير الاسم</button><button class="btn" onclick="pickAvatar()">تغيير الصورة</button><button class="btn btn-reject" onclick="removeAvatar()">إزالة الصورة</button><button class="btn" onclick="pickBanner()">تغيير الغلاف</button><button class="btn btn-reject" onclick="removeBanner()">إزالة الغلاف</button></div></details>`
+        ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="editBio()">تعديل النبذة</button><button class="btn" onclick="renameMe()">تغيير الاسم</button><button class="btn" onclick="pickAvatar()">تغيير الصورة</button><button class="btn btn-reject" onclick="removeAvatar()">إزالة الصورة</button><button class="btn" onclick="pickBanner()">تغيير الغلاف</button><button class="btn btn-reject" onclick="removeBanner()">إزالة الغلاف</button>${ownerUnlocked ? '' : '<button class="btn btn-reject" onclick="openDeleteAccount()">حذف الحساب</button>'}</div></details>`
         : (user ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button><button class="btn btn-reject" onclick="toggleBlock('${viewing}')">${myBlocks.has(viewing) ? 'إلغاء الحظر عن مراسلتي' : 'حظر من مراسلتي'}</button>${ownerUnlocked ? `<button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.banned})">${p.banned ? 'رفع الحظر' : 'حظر من النشر'}</button><button class="btn btn-gold" onclick="setTrusted('${viewing}', ${!p.trusted})">${p.trusted ? 'إلغاء كاتب موثوق' : '✓ كاتب موثوق'}</button>` : ''}</div></details>` : '');
       const followBtn = (!mine && user) ? `<button class="btn btn-gold" onclick="toggleFollow('${viewing}', ${isF})">${isF ? 'إلغاء المتابعة' : '＋ متابعة'}</button>` : '';
       const tab = (k, t) => `<span class="pf-tab ${profTab === k ? 'on' : ''}" onclick="setProfTab('${k}')">${t}</span>`;
@@ -3277,10 +3287,32 @@
       if (navCur && navCur.tab === st.tab && navCur.viewing === st.viewing && navCur.work === st.work) return;
       navCur = st; history.pushState(st, '');
     };
+    /* ===== حذف الحساب ===== */
+    function openDeleteAccount() {
+      if (!sb || !user) return;
+      document.getElementById('delacc-pass').value = '';
+      document.getElementById('delacc-modal').style.display = 'flex';
+    }
+    async function confirmDeleteAccount() {
+      const pass = document.getElementById('delacc-pass').value, btn = document.getElementById('delacc-ok');
+      if (!pass) return;
+      btn.disabled = true;
+      const { error } = await sb.rpc('delete_my_account', { pass });
+      if (error) {
+        btn.disabled = false;
+        return showToast(/wrong_password/.test(error.message) ? 'كلمة المرور غير صحيحة' : 'تعذّر حذف الحساب: ' + error.message);
+      }
+      await sb.auth.signOut({ scope: 'local' });
+      [LIB_KEY, MSG_KEY, NOTE_KEY, ME_KEY, PROG_KEY, DR_KEY, PENDING_KEY, PUBLISHED_KEY].forEach((k) => localStorage.removeItem(k));
+      document.getElementById('delacc-modal').style.display = 'none';
+      showToast('تم حذف حسابك');
+      setTimeout(() => location.reload(), 1500);
+    }
+
     function closeTopLayer() {
       const full = document.querySelector('.ed-wrap.ed-fs');
       if (full) { full.querySelector('.ed-full').click(); return true; }
-      for (const id of ['reset-modal', 'ed-preview', 'legal-modal', 'st-view', 'chapter-modal', 'contact-modal', 'settings-modal']) {
+      for (const id of ['delacc-modal', 'reset-modal', 'ed-preview', 'legal-modal', 'st-view', 'chapter-modal', 'contact-modal', 'settings-modal']) {
         const el = document.getElementById(id);
         if (el && getComputedStyle(el).display !== 'none') {
           el.style.display = 'none';
