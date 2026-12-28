@@ -509,6 +509,8 @@
     .cl-lib { width: 100%; margin-top: 4px; border: 1px solid var(--border-ornate); border-radius: 999px; background: var(--text-main); color: var(--bg-deep); font: inherit; font-weight: 700; padding: 13px 8px; cursor: pointer; }
     .cl-item { display: block; width: 100%; direction: ltr; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: none; color: var(--text-main); font: inherit; padding: 15px 22px; cursor: pointer; }
     .cl-item.on { font-weight: 700; color: #f26b3a; }
+    #decision-page { position: fixed; inset: 0; z-index: 9995; overflow-y: auto; background: var(--bg-deep); color: var(--text-main); padding: calc(16px + env(safe-area-inset-top)) 14px 30px; }
+    .dc-box { max-width: 620px; margin: 0 auto; } .dc-box .card { margin-top: 12px; } .dc-box h3 { margin: 4px 0 0; overflow-wrap: anywhere; } .dc-box small { color: var(--text-sub); }
     /* تثبيت الألوان على كل الأجهزة: نخبر المتصفح بنوع كل وضع حتى لا يعدّله */
     :root { color-scheme: dark; }
     :root.light-mode { color-scheme: only light; }
@@ -2787,9 +2789,44 @@
         <div class="card" style="cursor:pointer;${n.read ? 'opacity:.65' : ''}" onclick="openNote(${jsArg(n.id)})"><p>${n.read ? '' : '● '}${escapeHtml(n.text)}</p>
         <p style="font-size:.8rem">${fmt(n.at)}${n.link ? ' • اضغطي للفتح' : ''}</p></div>`).join('') : '<div class="card"><p>لا توجد إشعارات.</p></div>';
     }
+    /* ===== صفحة قرار المراجعة ===== */
+    function parseDecision(text) {
+      const m = /^قرار مراجعة من\s+(?:الأدمن\s+)?(.+?):\s*([\s\S]*?)\s*السبب:\s*([\s\S]*)$/.exec(String(text || ''));
+      if (!m) return null;
+      const what = m[2], pick = (re) => (re.exec(what) || [])[1];
+      return { admin: m[1], what, reason: m[3], rejected: what.includes('رفض'),
+        work: pick(/(?:العمل|عمل|الرواية|رواية|قصة)\s*«([^»]*)»/) || pick(/«([^»]*)»/) || '',
+        chapter: pick(/(?:الفصل|فصل)\s*«([^»]*)»/) || '' };
+    }
+    function closeDecision() { const o = document.getElementById('decision-page'); if (o) o.remove(); }
+    async function openDecision(d, at) {
+      closeDecision();
+      const o = document.createElement('div'); o.id = 'decision-page';
+      o.innerHTML = `<div class="dc-box"><button type="button" class="btn" onclick="closeDecision()">→ رجوع</button>
+        <div class="card"><small>اسم الكاتب</small><h3 id="dc-author">...</h3></div>
+        <div class="card"><small>اسم الرواية</small><h3>${escapeHtml(d.work || 'غير مذكور')}</h3></div>
+        <div class="card"><small>اسم الفصل</small><h3 id="dc-chapter">${escapeHtml(d.chapter || '...')}</h3></div>
+        <div class="card"><h3 style="color:${d.rejected ? '#c0392b' : '#2e8b57'}">${d.rejected ? '✕ تم الرفض' : '✓ تم القبول'} بواسطة الأدمن ${escapeHtml(d.admin)}</h3><div class="st-meta">${fmt(at)}</div></div>
+        <div class="card"><small>${d.rejected ? 'تقرير بسبب الرفض' : 'تقرير بسبب الموافقة'}</small><p style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(d.reason)}</p></div></div>`;
+      document.body.appendChild(o);
+      let w = null;
+      if (sb && d.work) {
+        const r = await sb.from('works').select('author,content').eq('title', d.work).order('created_at', { ascending: false }).limit(1);
+        w = (r.data || [])[0];
+      }
+      const set = (id, v) => { const el = o.querySelector('#' + id); if (el) el.textContent = v; };
+      set('dc-author', (w && w.author) || 'غير متاح');
+      if (!d.chapter) {
+        // قرار على عمل جديد: فصله الأول. غير ذلك لا يُخمَّن الفصل
+        const first = w && !/فصل|تعديل/.test(d.what) && parseChapters(w.content)[0];
+        set('dc-chapter', (first && first.title) || 'غير محدد');
+      }
+    }
     function openNote(id) {
       const all = jget(NOTE_KEY, []), n = all.find((x) => x.id === id); if (!n) return;
       if (!n.read) { jset(NOTE_KEY, all.map((x) => x.id === id ? { ...x, read: true } : x)); cloudMarkRead([id]); updateBadges(); }
+      const dec = parseDecision(n.text);
+      if (dec) { renderNotes(); return openDecision(dec, n.at); }
       const [k, ...r] = String(n.link || '').split(':'), ref = r.join(':');
       if (k === 'profile') openProfile(ref);
       else if (k === 'tab') switchTab(ref);
@@ -3722,6 +3759,7 @@
       if (!e.target.closest('#chapter-list, #ch-menu')) toggleChList(false);
     });
     function closeTopLayer() {
+      if (document.getElementById('decision-page')) { closeDecision(); return true; }
       if (document.getElementById('chapter-list').style.display === 'block' && document.getElementById('tab-reader').classList.contains('active')) { toggleChList(false); return true; }
       const full = document.querySelector('.ed-wrap.ed-fs');
       if (full) { full.querySelector('.ed-full').click(); return true; }
