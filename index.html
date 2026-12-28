@@ -3426,6 +3426,22 @@
     }
     setInterval(async () => { if (user && curChat && !document.hidden && document.getElementById('tab-messages').classList.contains('active')) { await pullMessages(); renderChats(); } }, 6000);
 
+    // وصول الرسائل والإشعارات الجديدة دون تحديث الصفحة
+    async function pullInbox() {
+      if (!sb || !user || !profile || document.hidden || !navigator.onLine) return;
+      try {
+        await pullMessages();
+        const nt = await sb.from('notifications').select('*').order('created_at', { ascending: false });
+        if (nt.data) jset(NOTE_KEY, nt.data.map((n) => ({ id: n.id, to: profile.username, text: n.text, link: n.link || '', read: n.read, at: n.created_at })));
+        updateBadges();
+        const act = document.querySelector('.section.active');
+        if (act && act.id === 'tab-messages' && !curChat) renderChats();
+        if (act && act.id === 'tab-notes') renderNotes();
+      } catch (e) { console.warn(e); }
+    }
+    setInterval(pullInbox, 15000);
+    document.addEventListener('visibilitychange', pullInbox);
+
     /* ===== التعليقات مع الردود ===== */
     var cmCache = {};
     async function cmPeople(rows) {
