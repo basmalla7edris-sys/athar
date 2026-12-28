@@ -425,7 +425,7 @@
     body.is-owner header .nav-tabs .btn.nav-ic[data-owner] { display: inline-flex; }
     .vbadge { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #b794f6; color: #241043; font-size: .65rem; font-weight: 700; margin-inline-start: 4px; vertical-align: middle; }
     body .home-h { margin: 18px 0 10px; }
-    .hrow { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; }
+    .hrow { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
     .hitem { flex: 0 0 150px; cursor: pointer; text-align: center; }
     .hcover { position: relative; aspect-ratio: 2 / 3; border-radius: 12px; background: var(--bg-card) center / cover no-repeat; border: 1px solid var(--border-ornate); display: flex; align-items: center; justify-content: center; overflow: hidden; }
     .hcover.empty span { padding: 10px; font-family: 'Amiri', serif; font-size: 1.1rem; font-weight: 700; }
@@ -824,8 +824,9 @@
 
       <section id="tab-home" class="section active">
         <div id="home-continue"></div>
-        <h2 class="home-h">آخر التحديثات</h2><div id="home-updates"></div>
-        <h2 class="home-h">وصل حديثًا</h2><div id="home-new"></div>
+        <div id="home-new"></div>
+        <div id="home-top"></div>
+        <div id="home-genre"></div>
         <p style="text-align:center"><button class="btn btn-gold" onclick="switchTab('library')">تصفّح المكتبة كاملة</button></p>
       </section>
 
@@ -2056,7 +2057,7 @@
         : await sb.from('chapter_likes').insert({ work_id: id, chapter: ch, user_id: user.id });
       likeBusy = false;
       if (error) return showToast(error.message);
-      await loadLikes(); refreshReaderLike(); renderLibrary();
+      await loadLikes(); refreshReaderLike(); renderLibrary(); renderHome();
     }
     function bumpRead(id) {
       if (!sb) return;
@@ -2223,20 +2224,6 @@
       await openApprovedWork(id);
       pendingC = null;
     }
-    function renderHome() {
-      const upd = document.getElementById('home-updates'), nw = document.getElementById('home-new'); if (!upd || !nw) return;
-      const all = getPublishedWorks().slice();
-      if (!all.length) { upd.innerHTML = nw.innerHTML = '<p>لا أعمال منشورة بعد.</p>'; return; }
-      const at = (w) => w.updatedAt || w.submittedAt || 0, bt = (w) => new Date(w.submittedAt || 0).getTime();
-      const isUp = (w) => w.updatedAt && (new Date(w.updatedAt) - new Date(w.submittedAt)) > 60000;
-      const row = (w, latest) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #8884">${coverImg(w, 46, 66)}
-        <div style="flex:1"><strong>${escapeHtml(w.title)}</strong> ${isUp(w) ? '<span class="badge">فصل جديد</span>' : ''}${w.ageRating && w.ageRating !== 'all' ? ` <span class="badge">+${w.ageRating}</span>` : ''}
-        <div style="font-size:.8rem">${escapeHtml(w.author)}${vb(w.userId)} • ${parseChapters(w.content).length} فصل • ${homeAgo(at(w))}</div></div>
-        <button class="btn btn-gold" onclick="${latest ? 'openLatest' : 'openApprovedWork'}('${w.id}')">${latest ? 'آخر فصل' : 'قراءة'}</button></div>`;
-      upd.innerHTML = all.sort((a, b) => new Date(at(b)) - new Date(at(a))).slice(0, 8).map((w) => row(w, true)).join('');
-      nw.innerHTML = all.sort((a, b) => bt(b) - bt(a)).slice(0, 6).map((w) => row(w, false)).join('');
-    }
-
     const FONTS = { 'Cairo': "'Cairo', sans-serif", 'Tajawal': "'Tajawal', sans-serif", 'Amiri': "'Amiri', serif", 'Noto Naskh Arabic': "'Noto Naskh Arabic', serif", 'Scheherazade New': "'Scheherazade New', serif", 'El Messiri': "'El Messiri', sans-serif" };
     const FK = { site: 'athar_sitefont', read: 'athar_readfont', size: 'athar_readsize' };
     function applyReaderStyle() {
@@ -3053,17 +3040,27 @@
     /* --- الرئيسية: أغلفة بجانب بعضها --- */
     const fmtNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n);
     function renderHome() {
-      const upd = document.getElementById('home-updates'), nw = document.getElementById('home-new'); if (!upd || !nw) return;
+      const nw = document.getElementById('home-new'), top = document.getElementById('home-top'), gn = document.getElementById('home-genre'); if (!nw || !top || !gn) return;
       renderContinue();
       const all = getPublishedWorks().slice();
-      if (!all.length) { upd.innerHTML = nw.innerHTML = '<p>لا أعمال منشورة بعد.</p>'; return; }
-      const at = (w) => new Date(w.updatedAt || w.submittedAt || 0), bt = (w) => new Date(w.submittedAt || 0);
+      if (!all.length) { nw.innerHTML = '<p>لا أعمال منشورة بعد.</p>'; top.innerHTML = gn.innerHTML = ''; return; }
+      const bt = (w) => new Date(w.submittedAt || 0).getTime();
       const isUp = (w) => w.updatedAt && (new Date(w.updatedAt) - new Date(w.submittedAt)) > 60000;
-      const item = (w) => `<div class="hitem" onclick="openLatest('${w.id}')" title="${escapeHtml(w.title)}">
-        <div class="hcover${w.cover ? '' : ' empty'}" data-story="${w.id}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : `<span>${escapeHtml(w.title)}</span>`}${isUp(w) ? '<em class="hnew">فصل جديد</em>' : ''}</div>
-        <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">👁 ${fmtNum(w.reads || 0)}${w.completed ? ' • ✓ مكتملة' : ''}</div></div>`;
-      upd.innerHTML = '<div class="hrow">' + all.slice().sort((a, b) => at(b) - at(a)).slice(0, 12).map(item).join('') + '</div>';
-      nw.innerHTML = '<div class="hrow">' + all.slice().sort((a, b) => bt(b) - bt(a)).slice(0, 12).map(item).join('') + '</div>';
+      const item = (w) => `<div class="hitem" data-story="${escapeHtml(w.id)}" title="${escapeHtml(w.title)}">
+        <div class="hcover${w.cover ? '' : ' empty'}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : `<span>${escapeHtml(w.title)}</span>`}${isUp(w) ? '<em class="hnew">فصل جديد</em>' : ''}</div>
+        <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">★ ${fmtNum(likeCount(w.id))} • 👁 ${fmtNum(w.reads || 0)}</div></div>`;
+      const row = (box, title, list) => { box.innerHTML = list.length ? `<h2 class="home-h">${title}</h2><div class="hrow">${list.slice(0, 12).map(item).join('')}</div>` : ''; };
+      row(nw, 'مقترحات وصلت حديثًا', all.slice().sort((a, b) => bt(b) - bt(a)));
+      // التقييم والمشاهدة بوزن متساوٍ
+      const maxL = Math.max(1, ...all.map((w) => likeCount(w.id))), maxR = Math.max(1, ...all.map((w) => w.reads || 0));
+      const score = (w) => likeCount(w.id) / maxL + (w.reads || 0) / maxR;
+      row(top, 'الأعلى تقييمًا ومشاهدة', all.slice().sort((a, b) => score(b) - score(a)));
+      // تصنيفات ما يقرؤه (ثم المكتبة والإعجابات): غير المقروء أولًا
+      const pr = jget(PROG_KEY, {}), fav = {};
+      [...Object.keys(pr), ...jget(LIB_KEY, []), ...myLikes].forEach((id) => { const w = all.find((x) => x.id === id); if (w && w.genre) fav[w.genre] = (fav[w.genre] || 0) + 1; });
+      const same = all.filter((w) => fav[w.genre]).sort((a, b) => (pr[a.id] ? 1 : 0) - (pr[b.id] ? 1 : 0) || fav[b.genre] - fav[a.genre] || score(b) - score(a));
+      row(gn, 'من التصنيف الذي تقرؤه', same);
+      if (!same.length) gn.innerHTML = '<h2 class="home-h">من التصنيف الذي تقرؤه</h2><p class="st-meta">ابدأ قراءة رواية، وستظهر هنا روايات من نفس تصنيفها.</p>';
     }
     /* --- نافذة الفصل: وضع التعديل --- */
     function setAcMode(m) {
@@ -3366,14 +3363,14 @@
     }
     function renderContinue() {
       const box = document.getElementById('home-continue'), pr = jget(PROG_KEY, {});
-      const list = getPublishedWorks().filter((w) => pr[w.id]).sort((a, b) => (pr[b.id].t || 0) - (pr[a.id].t || 0)).slice(0, 3);
+      const list = getPublishedWorks().filter((w) => pr[w.id]).sort((a, b) => (pr[b.id].t || 0) - (pr[a.id].t || 0)).slice(0, 12);
       const item = (w) => {
         const total = w.chapters || parseChapters(w.content).length || 1, at = Math.min(pr[w.id].ch + 1, total);
         return `<div class="hitem" onclick="openApprovedWork(${jsArg(w.id)})" title="${escapeHtml(w.title)}">
           <div class="hcover${w.cover ? '' : ' empty'}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : `<span>${escapeHtml(w.title)}</span>`}</div>
           <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">الفصل ${at} من ${total}</div></div>`;
       };
-      box.innerHTML = list.length ? '<h2 class="home-h">متابعة القراءة</h2><div class="hrow">' + list.map(item).join('') + '</div>' : '';
+      box.innerHTML = list.length ? '<h2 class="home-h">تابع القراءة</h2><div class="hrow">' + list.map(item).join('') + '</div>' : '';
     }
     async function toggleBlock(id) {
       const on = myBlocks.has(id);
