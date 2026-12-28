@@ -327,15 +327,26 @@
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;600&family=Scheherazade+New:wght@400;600&family=El+Messiri:wght@400;600&display=swap" rel="stylesheet">
   <style>
     body.theme-navy {
-      --bg-deep: #0c1630; --bg-panel: #132142; --bg-card: #1a2b52;
-      --accent-primary: #e6d5b8; --accent-secondary: #c9b28c;
-      --silver: #efe3cc; --silver-muted: #c3b393;
-      --gold: #d9c29a; --gold-bright: #f3e6cc;
-      --border-ornate: rgba(230, 213, 184, 0.28);
-      --text-main: #f4ead8; --text-sub: #d8c8a8;
-      --btn-gold-bg: linear-gradient(135deg, #eadbbd, #cdb58a); --btn-gold-text: #0c1630;
-      --btn-sec-bg: #22355f; --btn-sec-text: #f4ead8;
-      --watermark-color: #e6d5b8;
+      --bg-deep: #2b1218; --bg-panel: #361821; --bg-card: #43202a;
+      --accent-primary: #d8bc98; --accent-secondary: #bd9c7c;
+      --silver: #eadcc6; --silver-muted: #c2a894;
+      --gold: #dcc19c; --gold-bright: #f3e5cd;
+      --border-ornate: rgba(232, 210, 178, 0.24);
+      --text-main: #f1e6d4; --text-sub: #dac7b0;
+      --btn-gold-bg: linear-gradient(135deg, #ecdcc0, #d5bc98); --btn-gold-text: #3b141e;
+      --btn-sec-bg: #512834; --btn-sec-text: #f1e6d4;
+      --watermark-color: #dcc19c;
+    }
+    body.theme-cocoa {
+      --bg-deep: #241813; --bg-panel: #2f201a; --bg-card: #3b2921;
+      --accent-primary: #c89f7c; --accent-secondary: #a98264;
+      --silver: #e6d6c5; --silver-muted: #bda692;
+      --gold: #d3ab86; --gold-bright: #f3e2cf;
+      --border-ornate: rgba(211, 171, 134, 0.26);
+      --text-main: #f0e4d7; --text-sub: #d6c3b0;
+      --btn-gold-bg: linear-gradient(135deg, #e2c3a3, #c39a76); --btn-gold-text: #2a1a12;
+      --btn-sec-bg: #49342a; --btn-sec-text: #f0e4d7;
+      --watermark-color: #d3ab86;
     }
     body.theme-black {
       --bg-deep: #000000; --bg-panel: #050505; --bg-card: #0e0e0e;
@@ -624,7 +635,8 @@
             <button id="mode-day" class="btn mode-btn" onclick="setDisplayMode('day')" title="أبيض وفضي لامع">وضع نهاري</button>
             <button id="mode-reading" class="btn mode-btn" onclick="setDisplayMode('reading')" title="مريح للعين أثناء القراءة">وضع قراءة</button>
             <button id="mode-black" class="btn mode-btn active-mode" onclick="setDisplayMode('black')" title="أسود كامل">وضع أسود</button>
-            <button id="mode-navy" class="btn mode-btn" onclick="setDisplayMode('navy')" title="كحلي وبيج">وضع المحبرة</button>
+            <button id="mode-navy" class="btn mode-btn" onclick="setDisplayMode('navy')" title="برجندي وبيج">وضع المخمل</button>
+            <button id="mode-cocoa" class="btn mode-btn" onclick="setDisplayMode('cocoa')" title="بني كاكاوي وكريمي">وضع الكاكاو</button>
           </div>
           <p style="margin-top:14px">صفحات أخرى</p>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -867,8 +879,6 @@
       <section id="tab-home" class="section active">
         <div id="home-continue"></div>
         <div id="home-new"></div>
-        <div id="home-top"></div>
-        <div id="home-genre"></div>
         <p style="text-align:center"><button class="btn btn-gold" onclick="switchTab('library')">تصفّح المكتبة كاملة</button></p>
       </section>
 
@@ -1296,10 +1306,10 @@
     }
 
     function setDisplayMode(mode) {
-      if (mode !== 'day' && mode !== 'reading' && mode !== 'navy') mode = 'black'; // ومنها الوضع البني المحذوف
+      if (mode !== 'day' && mode !== 'reading' && mode !== 'navy' && mode !== 'cocoa') mode = 'black'; // ومنها الوضع البني المحذوف
       const body = document.body, root = document.documentElement, light = mode === 'day' || mode === 'reading';
-      body.classList.remove('theme-day-silver', 'theme-reading-comfort', 'theme-black', 'theme-navy');
-      body.classList.add({ day: 'theme-day-silver', reading: 'theme-reading-comfort', black: 'theme-black', navy: 'theme-navy' }[mode]);
+      body.classList.remove('theme-day-silver', 'theme-reading-comfort', 'theme-black', 'theme-navy', 'theme-cocoa');
+      body.classList.add({ day: 'theme-day-silver', reading: 'theme-reading-comfort', black: 'theme-black', navy: 'theme-navy', cocoa: 'theme-cocoa' }[mode]);
       root.classList.toggle('light-mode', light);
       const bg = getComputedStyle(body).getPropertyValue('--bg-deep').trim();
       root.style.backgroundColor = bg;
@@ -3035,10 +3045,10 @@
     /* --- الرئيسية: أغلفة بجانب بعضها --- */
     const fmtNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n);
     function renderHome() {
-      const nw = document.getElementById('home-new'), top = document.getElementById('home-top'), gn = document.getElementById('home-genre'); if (!nw || !top || !gn) return;
+      const nw = document.getElementById('home-new'); if (!nw) return;
       renderContinue();
       const all = getPublishedWorks().slice();
-      if (!all.length) { nw.innerHTML = '<p>لا أعمال منشورة بعد.</p>'; top.innerHTML = gn.innerHTML = ''; return; }
+      if (!all.length) { nw.innerHTML = '<p>لا أعمال منشورة بعد.</p>'; return; }
       const bt = (w) => new Date(w.submittedAt || 0).getTime();
       const isUp = (w) => w.updatedAt && (new Date(w.updatedAt) - new Date(w.submittedAt)) > 60000;
       const item = (w) => `<div class="hitem" data-story="${escapeHtml(w.id)}" title="${escapeHtml(w.title)}">
@@ -3046,17 +3056,6 @@
         <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">★ ${fmtNum(likeCount(w.id))} • 👁 ${fmtNum(w.reads || 0)}</div></div>`;
       const row = (box, title, list) => { box.innerHTML = list.length ? `<h2 class="home-h">${title}</h2><div class="hrow">${list.slice(0, 12).map(item).join('')}</div>` : ''; };
       row(nw, 'مقترحات وصلت حديثًا', all.slice().sort((a, b) => bt(b) - bt(a)));
-      // التقييم والمشاهدة بوزن متساوٍ
-      const maxL = Math.max(1, ...all.map((w) => likeCount(w.id))), maxR = Math.max(1, ...all.map((w) => w.reads || 0));
-      const score = (w) => likeCount(w.id) / maxL + (w.reads || 0) / maxR;
-      row(top, 'الأعلى تقييمًا ومشاهدة', all.slice().sort((a, b) => score(b) - score(a)));
-      // تصنيفات ما يقرؤه (ثم المكتبة والإعجابات): غير المقروء أولًا
-      const pr = jget(PROG_KEY, {}), fav = {};
-      [...Object.keys(pr), ...jget(LIB_KEY, []), ...myLikes].forEach((id) => { const w = all.find((x) => x.id === id); genresOf(w).forEach((g) => fav[g] = (fav[g] || 0) + 1); });
-      const favOf = (w) => Math.max(0, ...genresOf(w).map((g) => fav[g] || 0));
-      const same = all.filter(favOf).sort((a, b) => (pr[a.id] ? 1 : 0) - (pr[b.id] ? 1 : 0) || favOf(b) - favOf(a) || score(b) - score(a));
-      row(gn, 'من التصنيف الذي تقرؤه', same);
-      if (!same.length) gn.innerHTML = '<h2 class="home-h">من التصنيف الذي تقرؤه</h2><p class="st-meta">ابدأ قراءة رواية، وستظهر هنا روايات من نفس تصنيفها.</p>';
     }
     /* --- نافذة الفصل: وضع التعديل --- */
     function setAcMode(m) {
