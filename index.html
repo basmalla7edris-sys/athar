@@ -326,17 +326,6 @@
   </style>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;600&family=Scheherazade+New:wght@400;600&family=El+Messiri:wght@400;600&display=swap" rel="stylesheet">
   <style>
-    body.theme-navy {
-      --bg-deep: #2b1218; --bg-panel: #361821; --bg-card: #43202a;
-      --accent-primary: #d8bc98; --accent-secondary: #bd9c7c;
-      --silver: #eadcc6; --silver-muted: #c2a894;
-      --gold: #dcc19c; --gold-bright: #f3e5cd;
-      --border-ornate: rgba(232, 210, 178, 0.24);
-      --text-main: #f1e6d4; --text-sub: #dac7b0;
-      --btn-gold-bg: linear-gradient(135deg, #ecdcc0, #d5bc98); --btn-gold-text: #3b141e;
-      --btn-sec-bg: #512834; --btn-sec-text: #f1e6d4;
-      --watermark-color: #dcc19c;
-    }
     body.theme-cocoa {
       --bg-deep: #241813; --bg-panel: #2f201a; --bg-card: #3b2921;
       --accent-primary: #c89f7c; --accent-secondary: #a98264;
@@ -635,7 +624,6 @@
             <button id="mode-day" class="btn mode-btn" onclick="setDisplayMode('day')" title="أبيض وفضي لامع">وضع نهاري</button>
             <button id="mode-reading" class="btn mode-btn" onclick="setDisplayMode('reading')" title="مريح للعين أثناء القراءة">وضع قراءة</button>
             <button id="mode-black" class="btn mode-btn active-mode" onclick="setDisplayMode('black')" title="أسود كامل">وضع أسود</button>
-            <button id="mode-navy" class="btn mode-btn" onclick="setDisplayMode('navy')" title="برجندي وبيج">وضع المخمل</button>
             <button id="mode-cocoa" class="btn mode-btn" onclick="setDisplayMode('cocoa')" title="بني كاكاوي وكريمي">وضع الكاكاو</button>
           </div>
           <p style="margin-top:14px">صفحات أخرى</p>
@@ -1306,10 +1294,10 @@
     }
 
     function setDisplayMode(mode) {
-      if (mode !== 'day' && mode !== 'reading' && mode !== 'navy' && mode !== 'cocoa') mode = 'black'; // ومنها الوضع البني المحذوف
+      if (mode !== 'day' && mode !== 'reading' && mode !== 'cocoa') mode = 'black';
       const body = document.body, root = document.documentElement, light = mode === 'day' || mode === 'reading';
-      body.classList.remove('theme-day-silver', 'theme-reading-comfort', 'theme-black', 'theme-navy', 'theme-cocoa');
-      body.classList.add({ day: 'theme-day-silver', reading: 'theme-reading-comfort', black: 'theme-black', navy: 'theme-navy', cocoa: 'theme-cocoa' }[mode]);
+      body.classList.remove('theme-day-silver', 'theme-reading-comfort', 'theme-black', 'theme-cocoa');
+      body.classList.add({ day: 'theme-day-silver', reading: 'theme-reading-comfort', black: 'theme-black', cocoa: 'theme-cocoa' }[mode]);
       root.classList.toggle('light-mode', light);
       const bg = getComputedStyle(body).getPropertyValue('--bg-deep').trim();
       root.style.backgroundColor = bg;
