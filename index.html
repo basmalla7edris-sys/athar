@@ -621,6 +621,7 @@
           <select id="reader-font"></select>
           <label>حجم خط القراءة: <span id="rs-val"></span></label>
           <input type="range" id="reader-size" min="14" max="34" step="1" />
+          <p style="margin-top:14px"><button type="button" id="push-btn" class="btn" onclick="togglePush()">🔔 تفعيل إشعارات الموبايل</button></p>
           <p style="margin-top:14px"><button id="settings-close" class="btn btn-gold">إغلاق</button></p>
         </div>
       </div>
@@ -1848,7 +1849,52 @@
       }
       e.target.reset(); await loadUser(); switchTab('library'); showToast('تم تسجيل الدخول');
     });
+    /* ===== إشعارات الموبايل ===== */
+    const VAPID_PUBLIC = 'BNfw1lYrUYhPzIsjEt8n3MvYeYCdjlx9bnuJG2vKpwdqeV3sS8N7r5vfANlOAwQEWPOMlkOcm_7gTw6X7QFNwl4';
+    const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    async function currentPush() {
+      if (!pushSupported()) return null;
+      const reg = await navigator.serviceWorker.getRegistration();
+      return reg ? reg.pushManager.getSubscription() : null;
+    }
+    async function drawPushBtn() {
+      const on = await currentPush().catch(() => null);
+      document.getElementById('push-btn').textContent = on ? '🔕 إيقاف إشعارات الموبايل' : '🔔 تفعيل إشعارات الموبايل';
+    }
+    async function removePush() {
+      const s = await currentPush().catch(() => null); if (!s) return;
+      try { if (sb && user) await sb.from('push_subscriptions').delete().eq('endpoint', s.endpoint); } catch (e) {}
+      await s.unsubscribe().catch(() => {});
+    }
+    async function togglePush() {
+      if (!pushSupported()) return showToast('المتصفح لا يدعم الإشعارات. على الآيفون أضيفي الموقع للشاشة الرئيسية أولًا');
+      if (!sb || !user) return showToast('سجّلي الدخول أولًا');
+      try {
+        if (await currentPush()) { await removePush(); showToast('تم إيقاف الإشعارات'); return drawPushBtn(); }
+        if (await Notification.requestPermission() !== 'granted') return showToast('لم يُسمح بالإشعارات. فعّليها من إعدادات المتصفح');
+        const reg = await navigator.serviceWorker.ready;
+        const raw = atob((VAPID_PUBLIC + '='.repeat((4 - VAPID_PUBLIC.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+        const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+        const { error } = await sb.rpc('save_push', { s: s.toJSON() });
+        if (error) { await s.unsubscribe(); throw error; }
+        showToast('تم تفعيل الإشعارات');
+      } catch (e) { showToast('تعذّر تفعيل الإشعارات: ' + e.message); }
+      drawPushBtn();
+    }
+    document.getElementById('settings-btn').addEventListener('click', drawPushBtn);
+    // فتح الإشعار بعد الضغط عليه
+    async function openFromPush(id) {
+      for (let i = 0; i < 20 && !user; i++) await new Promise((r) => setTimeout(r, 500));
+      if (!user) return;
+      await cloudPull();
+      document.getElementById('splash-screen').style.display = 'none';
+      document.getElementById('main-app').style.display = 'block';
+      openNote(id);
+    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.openNote) openFromPush(e.data.openNote); });
+
     document.getElementById('auth-logout').addEventListener('click', async () => {
+      await removePush();
       try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
       Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k));
       [MSG_KEY, NOTE_KEY, LIB_KEY, ME_KEY, PENDING_KEY, PROG_KEY].forEach((k) => localStorage.removeItem(k));
@@ -3634,6 +3680,9 @@
     if (sb) { (saved ? loadUser().then(() => { if (navCur === saved && saved.tab !== 'reader' && saved.tab !== 'story') restorePage(saved); }) : loadUser().then(() => { if (pendingU && viewing === pendingU) renderProfile(); })); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
 
     setDisplayMode(localStorage.getItem(DISPLAY_MODE_KEY));
+
+    const pendingN = new URLSearchParams(location.search).get('n');
+    if (pendingN) { history.replaceState(history.state, '', location.pathname); openFromPush(pendingN); }
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
