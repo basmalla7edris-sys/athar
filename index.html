@@ -321,8 +321,8 @@
     header .nav-tabs { flex: 1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
     header .nav-tabs::-webkit-scrollbar { display: none; }
     header .nav-tabs .btn, #settings-btn { padding: 5px 11px; font-size: .8rem; white-space: nowrap; flex: 0 0 auto; }
-    [data-owner] { display: none; }
-    body.is-owner [data-owner] { display: inline-block; }
+    [data-owner], [data-moderator] { display: none; }
+    body.is-owner [data-owner], body.is-owner [data-moderator], body.is-moderator [data-moderator] { display: inline-block; }
   </style>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;600&family=Scheherazade+New:wght@400;600&family=El+Messiri:wght@400;600&display=swap" rel="stylesheet">
   <style>
@@ -421,8 +421,8 @@
     .pf-more { width: 38px; height: 38px; border-radius: 50%; background: var(--gold); color: #111; display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; cursor: pointer; }
     .pf-covers { display: flex; gap: 6px; margin: 6px 0 12px; }
     .pf-covers img, .pf-covers div { width: 56px; height: 82px; object-fit: cover; border-radius: 5px; background: var(--bg-card); }
-    header .nav-tabs .btn.nav-ic[data-owner] { display: none; }
-    body.is-owner header .nav-tabs .btn.nav-ic[data-owner] { display: inline-flex; }
+    header .nav-tabs .btn.nav-ic[data-owner], header .nav-tabs .btn.nav-ic[data-moderator] { display: none; }
+    body.is-owner header .nav-tabs .btn.nav-ic[data-owner], body.is-owner header .nav-tabs .btn.nav-ic[data-moderator], body.is-moderator header .nav-tabs .btn.nav-ic[data-moderator] { display: inline-flex; }
     .vbadge { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #b794f6; color: #241043; font-size: .65rem; font-weight: 700; margin-inline-start: 4px; vertical-align: middle; }
     body .home-h { margin: 18px 0 10px; }
     .hrow { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
@@ -609,7 +609,8 @@
           <button class="btn nav-ic" data-tab="messages" title="الرسائل" aria-label="الرسائل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/></svg></button>
           <button class="btn nav-ic" data-tab="notes" title="الإشعارات" aria-label="الإشعارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0112 0v5l2 2H4l2-2z"/><path d="M10 21a2 2 0 004 0"/></svg><span id="note-count" class="nav-badge zero">0</span></button>
           <button class="btn nav-ic" data-tab="auth" title="حسابي" aria-label="حسابي" id="auth-nav"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c0-3.9 3.1-6 7-6s7 2.1 7 6"/></svg></button>
-          <button class="btn nav-ic" data-owner data-tab="reports" title="مراجعة الفصول والبلاغات" aria-label="مراجعة الفصول والبلاغات"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 14l2 2 4-4"/></svg><span id="rev-count" class="nav-badge zero">0</span></button>
+          <button class="btn nav-ic" data-moderator data-tab="owner" title="مراجعة الروايات والفصول" aria-label="مراجعة الروايات والفصول"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 14l2 2 4-4"/></svg><span id="rev-count" class="nav-badge zero">0</span></button>
+          <button class="btn nav-ic" data-moderator data-tab="reports" title="البلاغات والطلبات" aria-label="البلاغات والطلبات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5h13l-2.5 4L18 13H5"/></svg></button>
           <button class="btn nav-ic" data-owner data-tab="keys" title="مفاتيح المالكة" aria-label="مفاتيح المالكة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/></svg></button>
         </nav>
         <button class="btn" id="settings-btn" title="الإعدادات">⚙️</button>
@@ -632,8 +633,8 @@
             <button class="btn" data-tab="reader">القارئ</button>
             <button class="btn" data-tab="forensics">فاحص البصمة</button>
             <button class="btn btn-gold" onclick="openContact()">تواصل معنا</button>
-            <button class="btn" data-owner data-tab="owner">المراجعة (<span id="pending-count">0</span>)</button>
-            <button class="btn" data-owner data-tab="reports">البلاغات والطلبات</button>
+            <button class="btn" data-moderator data-tab="owner">مراجعة الأعمال (<span id="pending-count">0</span>)</button>
+            <button class="btn" data-moderator data-tab="reports">البلاغات والطلبات</button>
           </div>
           <div style="margin-top:14px"><button class="btn btn-gold" id="install-btn" style="display:none">تثبيت التطبيق على الجوال</button>
             <p class="st-meta">على الآيفون: من زر المشاركة اختر "إضافة إلى الشاشة الرئيسية".</p></div>
@@ -982,18 +983,18 @@
         <div class="card">
           <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
             <div>
-              <h2>لوحة مراجعة مالكة التطبيق</h2>
-              <p id="owner-status-text">الوضع الحالي: مقفل — سجّلي الدخول بحساب المالكة لمراجعة النصوص المعلّقة واعتماد نشرها أو رفضها.</p>
+              <h2>لوحة مراجعة الإدارة</h2>
+              <p id="owner-status-text">تظهر هنا الأعمال المعلّقة للمراجعة من قِبل المالكة أو الأدمن المعيّن.</p>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button id="owner-auth-btn" class="btn btn-gold">دخول مالكة التطبيق</button>
+              <button id="owner-auth-btn" class="btn btn-gold">دخول لوحة الإدارة</button>
             </div>
           </div>
         </div>
 
         <div id="owner-locked-card" class="card">
           <h3>النصوص المعلّقة بانتظار المراجعة</h3>
-          <p>يوجد حالياً <strong id="locked-pending-num">0</strong> عمل/فصل معلق. اضغطي على <strong>دخول مالكة التطبيق</strong> بعد تسجيل الدخول بحسابك لقراءة النص كاملاً واعتماد نشره في المكتبة.</p>
+          <p>يوجد حالياً <strong id="locked-pending-num">0</strong> عمل/فصل معلق. سجّلي الدخول بحساب إداري مخوّل لقراءة النص كاملاً ومراجعته.</p>
         </div>
 
         <div id="owner-queue-container" style="display: none;"></div>
@@ -1271,6 +1272,8 @@
     let currentWorkId = null;
     let authorUnlocked = false;
     let ownerUnlocked = false;
+    let adminUnlocked = false;
+    const canModerate = () => !!(ownerUnlocked || adminUnlocked);
     let currentWatermarkAuthor = 'أَثَر';
 
     const initialPublished = [
@@ -1407,18 +1410,19 @@
       const statusText = document.getElementById('owner-status-text');
       const authBtn = document.getElementById('owner-auth-btn');
 
-      if (!ownerUnlocked) {
+      if (!canModerate()) {
         lockedCard.style.display = 'block';
         container.style.display = 'none';
-        authBtn.textContent = 'دخول مالكة التطبيق';
-        statusText.textContent = 'الوضع الحالي: مقفل — سجّلي الدخول بحساب المالكة لمراجعة النصوص المعلّقة واعتماد نشرها أو رفضها.';
+        authBtn.style.display = 'inline-block';
+        authBtn.textContent = 'دخول لوحة الإدارة';
+        statusText.textContent = 'يجب تسجيل الدخول بحساب المالكة أو أدمن معيّن للوصول إلى المراجعة.';
         return;
       }
 
       lockedCard.style.display = 'none';
       container.style.display = 'block';
-      authBtn.textContent = 'قفل لوحة المالكة';
-      statusText.textContent = 'الوضع الحالي: مفتوح لمالكة التطبيق — راجعي النصوص المعلّقة قبل اعتماد نشرها في المكتبة.';
+      authBtn.style.display = 'none';
+      statusText.textContent = ownerUnlocked ? 'أنتِ تدخلين بصلاحية المالكة الكاملة.' : 'أنت تدخل بصلاحية الأدمن؛ يمكنك مراجعة الأعمال والبلاغات وإدارة الأعضاء.';
 
       const pending = getPendingWorks();
       if (!pending.length) {
@@ -1435,36 +1439,32 @@
           <div class="preview-box" style="margin: 14px 0;">${escapeHtml(item.content)}</div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
             <button class="btn btn-approve" onclick="approveWork(${jsArg(item.id)})">اعتماد ونشر في المكتبة</button>
-            <button class="btn btn-reject" onclick="rejectWork(${jsArg(item.id)})">رفض وحذف من الانتظار</button>
+            <button class="btn btn-reject" onclick="rejectWork(${jsArg(item.id)})">رفض العمل</button>
           </div>
         </div>
       `).join('');
     }
 
-    function approveWork(id) {
-      if (!ownerUnlocked) return;
-      const pending = getPendingWorks();
-      const target = pending.find((p) => p.id === id);
-      if (!target) return;
-      savePendingWorks(pending.filter((p) => p.id !== id));
-      notify(target.author, `تم اعتماد «${target.title}» ونشره في المكتبة`, target.userId, 'work:' + id);
-      const published = getPublishedWorks();
-      published.unshift({ ...target, status: 'approved', approvedAt: new Date().toISOString() });
-      savePublishedWorks(published);
-      renderLibrary();
-      renderOwnerQueue();
-      cloudSetStatus(id, 'approved');
-      showToast('تم اعتماد العمل ونشره في مكتبة أَثَر بعد مراجعتكِ');
+    async function approveWork(id) {
+      if (!canModerate() || !sb || !user) return showToast('هذه العملية متاحة للمالكة والأدمن فقط بعد تسجيل الدخول.');
+      const reason = (prompt('اكتبي سبب قبول الرواية أو الفصل (سيصل للمالكة):') || '').trim();
+      if (!reason) return showToast('يجب كتابة سبب القبول.');
+      const { error } = await sb.rpc('moderate_work', { p_work_id: id, p_status: 'approved', p_reason: reason.slice(0, 500) });
+      if (error) return showToast('تعذّر اعتماد العمل: ' + error.message);
+      await cloudPull();
+      renderOwnerQueue(); renderLibrary();
+      showToast('تم اعتماد العمل وإبلاغ المالكة بقرار المراجعة.');
     }
 
-    function rejectWork(id) {
-      if (!ownerUnlocked) return;
-      const t = getPendingWorks().find((p) => p.id === id);
-      cloudDelete(id);
-      if (t) notify(t.author, `نعتذر، لم يتم اعتماد «${t.title}»`, t.userId);
-      savePendingWorks(getPendingWorks().filter((p) => p.id !== id));
+    async function rejectWork(id) {
+      if (!canModerate() || !sb || !user) return showToast('هذه العملية متاحة للمالكة والأدمن فقط بعد تسجيل الدخول.');
+      const reason = (prompt('اكتبي سبب رفض الرواية أو الفصل (سيصل للمالكة والكاتب):') || '').trim();
+      if (!reason) return showToast('يجب كتابة سبب الرفض.');
+      const { error } = await sb.rpc('moderate_work', { p_work_id: id, p_status: 'rejected', p_reason: reason.slice(0, 500) });
+      if (error) return showToast('تعذّر رفض العمل: ' + error.message);
+      await cloudPull();
       renderOwnerQueue();
-      showToast('تم رفض العمل وإزالته من قائمة الانتظار');
+      showToast('تم رفض العمل وإبلاغ المالكة بالقرار والسبب.');
     }
 
     function updateWatermark(authorLabel) {
@@ -1700,7 +1700,7 @@
       l.unshift({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 8), to, text, link: link || '', read: false, at: new Date().toISOString() });
       jset(NOTE_KEY, l); updateBadges();
     }
-    const myNotes = () => jget(NOTE_KEY, []).filter((n) => n.to === myName() || (ownerUnlocked && n.to === OWNER_NAME));
+    const myNotes = () => jget(NOTE_KEY, []).filter((n) => n.to === myName() || (canModerate() && n.to === OWNER_NAME));
     function updateBadges() {
       document.getElementById('lib-count').textContent = jget(LIB_KEY, []).length;
       const nUnread = myNotes().filter((n) => !n.read).length, nc = document.getElementById('note-count');
@@ -1785,7 +1785,7 @@
       try {
         await sb.rpc('publish_due_chapters');
         await pullPublished();
-        if (ownerUnlocked) {
+        if (canModerate()) {
           const pen = await sb.from('works').select(OWN_COLS).eq('status', 'pending').order('created_at', { ascending: false });
           if (pen.data) localStorage.setItem(PENDING_KEY, JSON.stringify(pen.data.map(toWork)));
         }
@@ -1813,12 +1813,13 @@
     function updateAuthUI() {
       const nav = document.getElementById('auth-nav'); if (!nav) return;
       document.body.classList.toggle('is-owner', ownerUnlocked);
+      document.body.classList.toggle('is-moderator', adminUnlocked);
       const logged = !!(sb && user && profile);
       nav.title = logged ? profile.username : 'دخول / تسجيل'; nav.setAttribute('aria-label', nav.title);
       nav.innerHTML = logged && profile.avatar && AV_OK.test(profile.avatar) ? `<img src="${profile.avatar}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover">` : ICON_ACCOUNT;
       document.getElementById('auth-out').style.display = logged ? 'none' : 'block';
       document.getElementById('auth-in').style.display = logged ? 'block' : 'none';
-      if (logged) document.getElementById('auth-hello').textContent = `مرحباً ${profile.username}` + (ownerUnlocked ? ' (مالكة المنصة)' : '') + (profile.banned ? ' (محظور من النشر)' : '');
+      if (logged) document.getElementById('auth-hello').textContent = `مرحباً ${profile.username}` + (ownerUnlocked ? ' (مالكة المنصة)' : adminUnlocked ? ' (أدمن)' : '') + (profile.banned ? ' (محظور من النشر)' : '');
       document.getElementById('auth-avatar').innerHTML = logged ? avatarHtml(profile.avatar, profile.username, 70) : '';
       const sa = document.getElementById('set-account');
       if (sa) sa.innerHTML = !sb ? '' : (logged
@@ -1838,6 +1839,7 @@
         if (profile) localStorage.setItem(ME_KEY, profile.username);
       }
       ownerUnlocked = !!(profile && profile.is_admin);
+      adminUnlocked = !!(profile && profile.is_moderator);
       const a = await sb.rpc('admin_id'); adminId = a.data || null;
       updateAuthUI(); await cloudPull();
     }
@@ -2063,7 +2065,7 @@
       showToast(error ? error.message : 'تم إرسال البلاغ للمالكة');
     }
     async function setBan(uid, flag) {
-      const { error } = await sb.rpc('set_banned', { uid, flag });
+      const { error } = await sb.rpc('admin_set_banned', { p_user_id: uid, p_banned: flag });
       showToast(error ? error.message : (flag ? 'تم الحظر' : 'تم رفع الحظر'));
       if (document.getElementById('tab-profile').classList.contains('active')) renderProfile();
     }
@@ -2071,7 +2073,7 @@
     const KIND = { work: 'عمل', status: 'حالة', member: 'عضو', comment: 'تعليق', message: 'رسالة' };
     async function loadReports() {
       const box = document.getElementById('reports-box');
-      if (!sb || !ownerUnlocked) { box.innerHTML = '<div class="card"><p>هذه الصفحة للمالكة فقط.</p></div>'; return; }
+      if (!sb || !canModerate()) { box.innerHTML = '<div class="card"><p>هذه الصفحة للمالكة والأدمن المعيّن فقط.</p></div>'; return; }
       loadQueue(); loadTickets();
       const { data } = await sb.from('reports').select('*').eq('resolved', false).order('created_at', { ascending: false });
       repCache = {}; (data || []).forEach((x) => repCache[x.id] = x);
@@ -2509,7 +2511,7 @@
     let qCache = {};
     async function loadQueue() {
       const box = document.getElementById('queue-box'); if (!box) return;
-      if (!sb || !ownerUnlocked) { box.innerHTML = ''; return; }
+      if (!sb || !canModerate()) { box.innerHTML = ''; return; }
       const [c, r] = await Promise.all([sb.from('chapter_queue').select('*').eq('status', 'pending').order('created_at'), sb.from('work_revisions').select('*').eq('status', 'pending').order('created_at')]);
       const all = [...(c.data || []), ...(r.data || [])], wids = [...new Set(all.map((x) => x.work_id))], T = {}, O = {};
       if (wids.length) { const q = await sb.from('works').select('id,title,content').in('id', wids); (q.data || []).forEach((x) => { T[x.id] = x.title; O[x.id] = x.content; }); }
@@ -2525,15 +2527,26 @@
       box.innerHTML = newCard + (all.length ? '<h3>طلبات النشر والتعديل</h3>' + chap.join('') + revs.join('') : '');
     }
     async function qAct(kind, id, act) {
+      if (!canModerate()) return showToast('هذه العملية للمالكة والأدمن فقط.');
       const x = qCache[kind + id]; if (!x) return;
+      const reason = (prompt(act === 'ok' ? 'سبب قبول الفصل أو التعديل (سيصل للمالكة):' : 'سبب رفض الفصل أو التعديل (سيصل للمالكة والكاتب):') || '').trim();
+      if (!reason) return showToast('يجب كتابة سبب القرار.');
       if (kind === 'c') {
-        await sb.from('chapter_queue').update({ status: act === 'ok' ? 'approved' : 'rejected' }).eq('id', id);
+        const { error } = await sb.from('chapter_queue').update({ status: act === 'ok' ? 'approved' : 'rejected' }).eq('id', id);
+        if (error) return showToast(error.message);
         if (act === 'ok') { await sb.rpc('publish_due_chapters'); notify('', x.publish_at && new Date(x.publish_at) > new Date() ? 'تمت الموافقة على فصلك وسيُنشر في الموعد المحدد' : 'تم نشر فصلك الجديد', x.user_id, 'work:' + x.work_id); }
-        else notify('', 'نعتذر، لم يتم قبول الفصل الذي أرسلته', x.user_id);
+        else notify('', 'نعتذر، لم يتم قبول الفصل الذي أرسلته. السبب: ' + reason, x.user_id);
       } else if (act === 'ok') {
         const { error } = await sb.rpc('apply_revision', { rid: id }); if (error) return showToast(error.message);
-        notify('', 'تم اعتماد تعديلك على العمل', x.user_id, 'work:' + x.work_id);
-      } else { await sb.from('work_revisions').update({ status: 'rejected' }).eq('id', id); notify('', 'نعتذر، لم يتم قبول تعديلك على العمل', x.user_id); }
+        notify('', 'تم اعتماد تعديلك على العمل. السبب: ' + reason, x.user_id, 'work:' + x.work_id);
+      } else {
+        const { error } = await sb.from('work_revisions').update({ status: 'rejected' }).eq('id', id);
+        if (error) return showToast(error.message);
+        notify('', 'نعتذر، لم يتم قبول تعديلك على العمل. السبب: ' + reason, x.user_id);
+      }
+      const audit = await sb.rpc('record_queue_moderation', { p_kind: kind === 'c' ? 'chapter' : 'revision', p_item_id: String(id), p_decision: act === 'ok' ? 'approved' : 'rejected', p_reason: reason.slice(0, 500) });
+      if (audit.error) showToast('تم القرار، لكن تعذّر تسجيل إشعار المالكة: ' + audit.error.message);
+      else showToast('تم تسجيل القرار وإبلاغ المالكة.');
       await cloudPull(); loadQueue();
     }
     /* --- قوائم القراءة --- */
@@ -2814,8 +2827,8 @@
       if (!sb) { box.innerHTML = '<div class="card"><p>غير متصل بقاعدة البيانات.</p></div>'; return; }
       if (!viewing) { renderMemberSearch(); return; }
       document.getElementById('member-search-card').style.display = 'none';
-      let P = await sb.from('profiles').select('id,username,bio,banned,avatar,banner,created_at,trusted').eq('id', viewing).maybeSingle();
-      if (P.error) P = await sb.from('profiles').select('id,username,bio,banned,avatar').eq('id', viewing).maybeSingle();
+      let P = await sb.from('profiles').select('id,username,bio,banned,avatar,banner,created_at,trusted,is_moderator,is_admin').eq('id', viewing).maybeSingle();
+      if (P.error) P = await sb.from('profiles').select('id,username,bio,banned,avatar,trusted').eq('id', viewing).maybeSingle();
       const p = P.data; if (!p) { box.innerHTML = '<div class="card"><p>العضو غير موجود.</p></div>'; return; }
       const [a, b, w] = await Promise.all([
         sb.from('follows').select('follower_id').eq('followed_id', viewing),
@@ -2829,7 +2842,7 @@
       const person = (id, z) => `<a href="#" onclick="event.preventDefault();openProfile('${id}')" style="text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:8px">${avatarHtml((info[id] || {}).avatar, (info[id] || {}).username, z)} <span>${escapeHtml((info[id] || {}).username || '؟')}</span>${vb(id)}</a>`;
       const menu = mine
         ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="editBio()">تعديل النبذة</button><button class="btn" onclick="renameMe()">تغيير الاسم</button><button class="btn" onclick="pickAvatar()">تغيير الصورة</button><button class="btn btn-reject" onclick="removeAvatar()">إزالة الصورة</button><button class="btn" onclick="pickBanner()">تغيير الغلاف</button><button class="btn btn-reject" onclick="removeBanner()">إزالة الغلاف</button>${ownerUnlocked ? '' : '<button class="btn btn-reject" onclick="openDeleteAccount()">حذف الحساب</button>'}</div></details>`
-        : (user ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button><button class="btn btn-reject" onclick="toggleBlock('${viewing}')">${myBlocks.has(viewing) ? 'إلغاء الحظر عن مراسلتي' : 'حظر من مراسلتي'}</button>${ownerUnlocked ? `<button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.banned})">${p.banned ? 'رفع الحظر' : 'حظر من النشر'}</button><button class="btn btn-gold" onclick="setTrusted('${viewing}', ${!p.trusted})">${p.trusted ? 'إلغاء كاتب موثوق' : '✓ كاتب موثوق'}</button>` : ''}</div></details>` : '');
+        : (user ? `<details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button><button class="btn btn-reject" onclick="toggleBlock('${viewing}')">${myBlocks.has(viewing) ? 'إلغاء الحظر عن مراسلتي' : 'حظر من مراسلتي'}</button>${canModerate() ? `<button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.banned})">${p.banned ? 'رفع الحظر' : 'حظر من النشر'}</button>` : ''}${ownerUnlocked ? `<button class="btn btn-gold" onclick="setTrusted('${viewing}', ${!p.trusted})">${p.trusted ? 'إلغاء كاتب موثوق' : '✓ كاتب موثوق'}</button><button class="btn btn-gold" onclick="setModerator('${viewing}', ${!p.is_moderator})">${p.is_moderator ? 'إلغاء تعيين الأدمن' : 'تعيين كأدمن'}</button>` : ''}</div></details>` : '');
       const followBtn = (!mine && user) ? `<button class="btn btn-gold" onclick="toggleFollow('${viewing}', ${isF})">${isF ? 'إلغاء المتابعة' : '＋ متابعة'}</button>` : '';
       const tab = (k, t) => `<span class="pf-tab ${profTab === k ? 'on' : ''}" onclick="setProfTab('${k}')">${t}</span>`;
       const joined = p.created_at ? new Date(p.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
@@ -2871,11 +2884,18 @@
     /* ===== أدوات المالكة: مفاتيح + كاتب موثوق + عدّاد المراجعة ===== */
     async function updateReviewBadge() {
       const el = document.getElementById('rev-count'); if (!el) return;
-      if (!sb || !ownerUnlocked) { el.classList.add('zero'); return; }
+      if (!sb || !canModerate()) { el.classList.add('zero'); return; }
       const c = (t, col, v) => sb.from(t).select('id', { count: 'exact', head: true }).eq(col, v);
       const [nw, a, b, r, tk] = await Promise.all([c('works', 'status', 'pending'), c('chapter_queue', 'status', 'pending'), c('work_revisions', 'status', 'pending'), c('reports', 'resolved', false), c('support_tickets', 'status', 'new')]);
       const n = (nw.count || 0) + (a.count || 0) + (b.count || 0) + (r.count || 0) + (tk.count || 0);
       el.textContent = n > 99 ? '99+' : n; el.classList.toggle('zero', n === 0);
+    }
+    async function setModerator(uid, flag) {
+      if (!ownerUnlocked) return showToast('تعيين الأدمن وإلغاء تعيينه من صلاحيات المالكة فقط.');
+      const { error } = await sb.rpc('set_moderator', { p_user_id: uid, p_is_moderator: flag });
+      if (error) return showToast('تعذّر تحديث صلاحية الأدمن: ' + error.message);
+      showToast(flag ? 'تم تعيين العضو أدمن بنجاح' : 'تم إلغاء صلاحية الأدمن');
+      await cloudPull(); renderProfile();
     }
     async function setTrusted(uid, flag) {
       const { error } = await sb.rpc('set_trusted', { uid, flag });
@@ -2904,7 +2924,7 @@
     }
     async function loadKeys() {
       const box = document.getElementById('keys-box');
-      if (!sb || !ownerUnlocked) { box.innerHTML = '<div class="card"><p>هذه الصفحة للمالكة فقط.</p></div>'; return; }
+      if (!sb || !canModerate()) { box.innerHTML = '<div class="card"><p>هذه الصفحة للمالكة والأدمن المعيّن فقط.</p></div>'; return; }
       const [w, t] = await Promise.all([
         sb.from('works').select('id,title,author').eq('status', 'approved').order('created_at', { ascending: false }),
         sb.from('profiles').select('id,username').eq('trusted', true)]);
@@ -2947,7 +2967,7 @@
     });
     async function loadTickets() {
       const box = document.getElementById('tickets-box'); if (!box) return;
-      if (!sb || !ownerUnlocked) { box.innerHTML = ''; return; }
+      if (!sb || !canModerate()) { box.innerHTML = ''; return; }
       const { data } = await sb.from('support_tickets').select('*').eq('status', 'new').order('created_at', { ascending: false });
       const ids = [...new Set((data || []).map((x) => x.user_id).filter(Boolean))], nm = {};
       if (ids.length) { const q = await sb.from('profiles').select('id,username').in('id', ids); (q.data || []).forEach((x) => nm[x.id] = x.username); }
