@@ -1075,18 +1075,13 @@
         <div id="reports-box"></div></section>
 
       <section id="tab-status" class="section">
-        <div class="card"><h2>الحالات</h2>
-          <p>تختفي بعد 24 ساعة، ويراها من يتابعونك فقط.</p>
-          <div style="margin-bottom:10px">
-            <button type="button" class="btn" onclick="document.getElementById('st-file').click()">📷 إضافة صورة</button>
-            <input type="file" id="st-file" accept="image/*" style="display:none" />
-            <div id="st-preview" style="display:none;margin-top:10px"><img id="st-preview-img" alt="" style="max-width:100%;max-height:240px;border-radius:10px;display:block;margin-bottom:6px" /><button type="button" class="btn btn-reject" onclick="clearStImage()">إزالة الصورة</button></div>
-          </div>
-          <textarea id="st-text" maxlength="280" placeholder="اكتبي حالتك..."></textarea>
-          <div id="st-colors"></div>
-          <button id="st-post" class="btn btn-gold">نشر الحالة</button>
-        </div>
+        <h2>الحالات</h2>
+        <p class="st-meta">تختفي بعد 24 ساعة، ويراها من يتابعونك فقط.</p>
         <div id="st-strip"></div>
+        <div class="st-fabs">
+          <button type="button" class="st-fab" onclick="openCompose()" aria-label="حالة كتابة"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg></button>
+          <button type="button" class="st-fab main" onclick="openCompose(true)" aria-label="حالة صورة"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg></button>
+        </div>
       </section>
       <style>
         .st-bars { display: flex; gap: 4px; margin-bottom: 10px; } .st-bars i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.35); } .st-bars i.on { background: #fff; }
@@ -1134,6 +1129,48 @@
         .sp-add { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 1px solid var(--text-main); background: transparent; color: var(--text-main); font-size: 1.5rem; cursor: pointer; }
       </style>
       <div id="st-view" style="display:none;position:fixed;inset:0;z-index:9999"></div>
+      <div id="st-compose" style="display:none">
+        <div class="stc-top" dir="ltr">
+          <button type="button" class="stc-btn" onclick="closeCompose()" aria-label="إغلاق">✕</button>
+          <span style="flex:1"></span>
+          <button type="button" class="stc-btn" onclick="document.getElementById('st-file').click()" aria-label="الصور"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/></svg></button>
+          <button type="button" class="stc-btn" onclick="const c=document.getElementById('st-colors');c.hidden=!c.hidden" aria-label="الألوان">🎨</button>
+        </div>
+        <div id="st-colors" hidden></div>
+        <input type="file" id="st-file" accept="image/*" style="display:none" />
+        <div id="st-preview" style="display:none"><img id="st-preview-img" alt="" /><button type="button" class="stc-remove" onclick="clearStImage()">إزالة الصورة</button></div>
+        <textarea id="st-text" maxlength="700" placeholder="اكتبي حالتك..."></textarea>
+        <div class="stc-bottom"><button type="button" id="st-post" class="wa-send" aria-label="نشر الحالة"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div>
+      </div>
+      <style>
+        .st-row { display: flex; align-items: center; gap: 14px; padding: 10px 2px; cursor: pointer; }
+        .st-row .st-meta { margin: 0; }
+        .st-add { position: relative; display: inline-flex; }
+        .st-plus { position: absolute; bottom: -2px; left: -4px; width: 22px; height: 22px; border-radius: 50%; background: #25d366; color: #0b141a; border: 2px solid var(--bg-deep); display: flex; align-items: center; justify-content: center; font-weight: 700; }
+        .st-fabs { position: fixed; right: 18px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 14px; z-index: 45; }
+        .st-fab { width: 46px; height: 46px; border: 0; border-radius: 14px; background: #202c33; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 3px 10px #0006; }
+        .st-fab.main { width: 58px; height: 58px; background: #25d366; color: #0b141a; }
+        .st-fab svg, .stc-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+        #st-compose { position: fixed; inset: 0; z-index: 9000; flex-direction: column; color: #fff; }
+        .stc-top { display: flex; gap: 10px; padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 8px; }
+        .stc-btn { width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; font-size: 1.3rem; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        #st-colors { align-self: flex-end; margin: 0 14px; max-width: 220px; padding: 8px; border-radius: 16px; background: rgba(0,0,0,.45); display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        #st-colors[hidden] { display: none; }
+        #st-compose textarea#st-text { flex: 1; min-height: 0; width: 100%; margin: 0; border: 0; outline: 0; resize: none; background: transparent; box-shadow: none; color: #fff; text-align: center; font-size: 1.7rem; line-height: 1.7; padding: 22vh 24px 10px; }
+        #st-text::placeholder { color: rgba(255,255,255,.45); }
+        #st-preview { flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+        #st-preview img { max-width: 100%; max-height: calc(100% - 50px); object-fit: contain; }
+        .stc-remove { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
+        #st-compose.has-img { background: #000 !important; }
+        #st-compose.has-img textarea#st-text { flex: none; height: 90px; font-size: 1rem; padding: 12px 18px; }
+        .stc-bottom { display: flex; justify-content: flex-end; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: rgba(0,0,0,.25); }
+        .st-pic { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; margin: 8px 0; }
+        .st-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .st-cap { width: 100%; max-width: 600px; margin-bottom: 10px; line-height: 1.7; }
+        .st-cap-text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .st-cap.open .st-cap-text { display: block; max-height: 45vh; overflow-y: auto; }
+        .st-more { background: none; border: 0; color: #fff; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+      </style>
 
       <section id="tab-mylib" class="section">
         <div class="card"><h2>مكتبتي الشخصية</h2><p>الأعمال التي حفظتها للرجوع إليها.</p></div>
@@ -1868,12 +1905,20 @@
       openProfile(data.id);
     });
 
-    const BGS = ['#6b3e26', '#2f5d50', '#3b4a7a', '#7a3b5c', '#8a6d1f', '#222222'];
+    const BGS = ['#54c265', '#6b3e26', '#2f5d50', '#3b4a7a', '#7a3b5c', '#8a6d1f', '#222222'];
     let stBg = BGS[0], stList = [], stIdx = 0, stGroups = {}, stSeen = new Set();
     const stAgo = (d) => { const m = Math.max(0, Math.floor((Date.now() - new Date(d)) / 6e4)); return m < 60 ? m + ' د' : Math.floor(m / 60) + ' س'; };
     function drawColors() {
-      document.getElementById('st-colors').innerHTML = BGS.map((c) => `<button type="button" onclick="stBg='${c}';drawColors()" style="width:30px;height:30px;border-radius:50%;margin:4px;background:${c};border:${c === stBg ? '3px solid #fff' : '1px solid #888'}"></button>`).join('');
+      document.getElementById('st-colors').innerHTML = BGS.map((c) => `<button type="button" onclick="stBg='${c}';drawColors();document.getElementById('st-colors').hidden=true" style="width:30px;height:30px;border-radius:50%;margin:4px;background:${c};border:${c === stBg ? '3px solid #fff' : '1px solid #888'}"></button>`).join('');
+      document.getElementById('st-compose').style.background = stBg;
     }
+    function openCompose(photo) {
+      if (!sb || !user) { showToast('سجّلي الدخول أولًا'); return switchTab('auth'); }
+      drawColors(); document.getElementById('st-colors').hidden = true;
+      document.getElementById('st-compose').style.display = 'flex';
+      if (photo) document.getElementById('st-file').click(); else document.getElementById('st-text').focus();
+    }
+    function closeCompose() { document.getElementById('st-compose').style.display = 'none'; }
     async function loadStatuses() {
       drawColors();
       const strip = document.getElementById('st-strip');
@@ -1888,8 +1933,11 @@
       if (ids.length) { const q = await sb.from('profiles').select('id,username,avatar').in('id', ids); (q.data || []).forEach((x) => { names[x.id] = x.username; avs[x.id] = x.avatar; }); }
       const unseen = (id) => stGroups[id].some((x) => !stSeen.has(x.id) && x.user_id !== user.id);
       ids.sort((a, b) => (a === user.id ? -1 : b === user.id ? 1 : unseen(b) - unseen(a)));
-      strip.innerHTML = ids.length ? '<div class="card" style="display:flex;gap:14px;flex-wrap:wrap">' + ids.map((id) => `<div style="text-align:center;cursor:pointer" onclick="viewStatus('${id}')"><span ${ringAttrs(stGroups[id].map((x) => id === user.id || !stSeen.has(x.id)))}>${avatarHtml(id === user.id ? profile && profile.avatar : avs[id], id === user.id ? profile && profile.username : names[id], 56)}</span><div class="st-meta">${id === user.id ? 'حالتي' : escapeHtml(names[id] || '؟') + vb(id)}</div></div>`).join('') + '</div>'
-        : '<div class="card"><p>لا حالات حالياً. تابعي أعضاء لترين حالاتهم.</p></div>';
+      const myPic = avatarHtml(profile && profile.avatar, profile && profile.username, 56), own = stGroups[user.id];
+      const when = (id) => 'منذ ' + stAgo(stGroups[id][stGroups[id].length - 1].created_at);
+      const mine = `<div class="st-row" onclick="${own ? `viewStatus('${user.id}')` : 'openCompose()'}"><span class="st-add">${own ? `<span ${ringAttrs(own.map(() => true))}>${myPic}</span>` : myPic}<span class="st-plus" onclick="event.stopPropagation();openCompose()">+</span></span><div><strong>${own ? 'حالتي' : 'إضافة حالة'}</strong><div class="st-meta">${own ? when(user.id) : 'شاركي فكرة أو صورة'}</div></div></div>`;
+      const others = ids.filter((id) => id !== user.id);
+      strip.innerHTML = mine + '<p class="st-meta">آخر التحديثات</p>' + (others.map((id) => `<div class="st-row" onclick="viewStatus('${id}')"><span ${ringAttrs(stGroups[id].map((x) => !stSeen.has(x.id)))}>${avatarHtml(avs[id], names[id], 56)}</span><div><strong dir="auto">${escapeHtml(names[id] || '؟')}</strong>${vb(id)}<div class="st-meta">${when(id)}</div></div></div>`).join('') || '<p>لا حالات حالياً. تابعي أعضاء لترين حالاتهم.</p>');
     }
     var stWho = {}, ringSegs = {};
     function viewStatus(uid) { stWho = {}; stList = stGroups[uid] || []; stIdx = 0; showSt(); }
@@ -1907,13 +1955,20 @@
       if (!stWho[s.user_id]) { const q = await sb.from('profiles').select('username,avatar').eq('id', s.user_id).maybeSingle(); stWho[s.user_id] = q.data || {}; }
       if (stList[stIdx] !== s) return; // ضغط المستخدم للتالي أثناء التحميل
       v.style.display = 'flex'; v.classList.remove('paused');
-      v.style.cssText += `;background:${s.bg};color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:20px;text-align:center`;
+      v.style.cssText += `;background:${s.image ? '#000' : s.bg};color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:20px;text-align:center`;
       const who = stWho[s.user_id];
       if (!mine && ringSegs[s.user_id]) ringSegs[s.user_id][stIdx] = false;
       v.innerHTML = `<div style="width:100%"><div class="st-bars" dir="ltr">${stList.map((x, n) => `<i class="${n < stIdx ? 'on' : n === stIdx ? 'cur' : ''}"></i>`).join('')}</div>
         <div class="st-head" dir="ltr"><button type="button" class="st-hbtn" onclick="stIdx=stList.length;showSt()" aria-label="رجوع">←</button>${avatarHtml(who.avatar, who.username, 42)}<div class="st-who"><strong dir="auto">${escapeHtml(who.username || '؟')}</strong><span dir="rtl">${stAgo(s.created_at)}</span></div>${mine ? '' : `<details class="st-menu"><summary aria-label="المزيد">⋮</summary><div dir="rtl"><button type="button" class="btn" onclick="this.closest('details').open=false;reportIt('status',${jsArg(s.id)})">إبلاغ</button></div></details>`}</div></div>
-        <div style="margin:auto 0;font-size:${s.image ? '1.1rem' : '1.6rem'};line-height:1.8;max-width:600px;white-space:pre-wrap">${s.image && AV_OK.test(s.image) ? `<img src="${s.image}" alt="" style="max-width:100%;max-height:60vh;border-radius:10px;display:block;margin:0 auto 10px">` : ''}${s.image && s.text === '📷' ? '' : escapeHtml(s.text)}</div>
+        ${s.image && AV_OK.test(s.image) ? `<div class="st-pic"><img src="${s.image}" alt=""></div>${s.text === '📷' ? '' : `<div class="st-cap"><div class="st-cap-text" dir="auto">${escapeHtml(s.text)}</div><button type="button" class="st-more" hidden onclick="toggleCap(this)">قراءة المزيد</button></div>`}` : `<div dir="auto" style="margin:auto 0;font-size:1.6rem;line-height:1.8;max-width:600px;max-height:65vh;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(s.text)}</div>`}
         <div style="width:100%;max-width:600px">${extra}</div>`;
+      const cap = v.querySelector('.st-cap-text');
+      if (cap && cap.scrollHeight > cap.clientHeight + 2) v.querySelector('.st-more').hidden = false;
+    }
+    function toggleCap(b) {
+      const open = b.parentElement.classList.toggle('open');
+      b.textContent = open ? 'عرض أقل' : 'قراءة المزيد';
+      document.getElementById('st-view').classList.toggle('paused', open);
     }
     // انتهاء شريط الحالة الحالية ينقل للتالية
     document.getElementById('st-view').addEventListener('animationend', (e) => { if (e.animationName === 'stFill') { stIdx++; showSt(); } });
@@ -1921,7 +1976,7 @@
     let stTyping = false;
     document.getElementById('st-view').addEventListener('pointerdown', () => { stTyping = !!document.activeElement && document.activeElement.id === 'st-reply'; });
     document.getElementById('st-view').addEventListener('click', (e) => {
-      if (e.target.closest('button, input, a, summary, .st-bottom')) return;
+      if (e.target.closest('button, input, a, summary, .st-bottom, .st-cap.open')) return;
       const menu = document.querySelector('#st-view .st-menu[open]'); if (menu) { menu.open = false; return; }
       if (stTyping) { stTyping = false; const r = document.getElementById('st-reply'); if (r) r.blur(); return; }
       const view = document.getElementById('st-view'), x = e.clientX / window.innerWidth;
@@ -1930,7 +1985,7 @@
       showSt();
     });
     let stImage = '';
-    function clearStImage() { stImage = ''; document.getElementById('st-file').value = ''; document.getElementById('st-preview').style.display = 'none'; }
+    function clearStImage() { document.getElementById('st-compose').classList.remove('has-img'); stImage = ''; document.getElementById('st-file').value = ''; document.getElementById('st-preview').style.display = 'none'; }
     document.getElementById('st-file').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
       const url = URL.createObjectURL(f), img = new Image();
@@ -1939,7 +1994,7 @@
         c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url); stImage = c.toDataURL('image/jpeg', 0.72);
-        document.getElementById('st-preview-img').src = stImage; document.getElementById('st-preview').style.display = 'block';
+        document.getElementById('st-preview-img').src = stImage; document.getElementById('st-preview').style.display = 'flex'; document.getElementById('st-compose').classList.add('has-img');
       };
       img.onerror = () => { URL.revokeObjectURL(url); clearStImage(); showToast('تعذّر فتح الصورة'); };
       img.src = url;
@@ -1950,7 +2005,7 @@
       const t = document.getElementById('st-text').value.trim(); if (!t && !stImage) return showToast('اكتب نصًا أو أضف صورة');
       const { error } = await sb.from('statuses').insert({ id: 's' + Date.now(), user_id: user.id, text: t || '📷', bg: stBg, ...(stImage ? { image: stImage } : {}) });
       if (error) return showToast(error.message);
-      document.getElementById('st-text').value = ''; clearStImage(); showToast('تم نشر الحالة'); loadStatuses();
+      document.getElementById('st-text').value = ''; clearStImage(); closeCompose(); showToast('تم نشر الحالة'); loadStatuses();
     });
 
     const visibleAge = () => true;
@@ -3672,7 +3727,7 @@
       if (document.getElementById('chapter-list').style.display === 'block' && document.getElementById('tab-reader').classList.contains('active')) { toggleChList(false); return true; }
       const full = document.querySelector('.ed-wrap.ed-fs');
       if (full) { full.querySelector('.ed-full').click(); return true; }
-      for (const id of ['delacc-modal', 'consent-modal', 'reset-modal', 'ed-preview', 'legal-modal', 'st-view', 'chapter-modal', 'contact-modal', 'settings-modal']) {
+      for (const id of ['delacc-modal', 'consent-modal', 'reset-modal', 'ed-preview', 'legal-modal', 'st-view', 'st-compose', 'chapter-modal', 'contact-modal', 'settings-modal']) {
         const el = document.getElementById(id);
         if (el && getComputedStyle(el).display !== 'none') {
           el.style.display = 'none';
