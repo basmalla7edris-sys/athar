@@ -479,6 +479,29 @@
     #chapter-list { position: fixed; top: 0; right: 0; bottom: 0; width: min(78%, 340px); margin: 0; padding: 0 0 30px; overflow-y: auto; z-index: 9990; border: none; border-radius: 0; background: var(--bg-panel); box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); }
     .cl-head { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 28px 22px 24px; border-bottom: 1px solid var(--border-ornate); margin-bottom: 8px; color: var(--text-main); }
     .cl-head h3 { margin: 6px 0 0; }
+    .sw-orange { background: #ff6122 !important; color: #fff !important; border: none !important; font: inherit; font-weight: 700; cursor: pointer; border-radius: 6px; }
+    .sw-tabs { display: flex; gap: 26px; margin: 6px 0 14px; }
+    .sw-tabs button { background: none; border: none; border-bottom: 3px solid transparent; color: var(--text-main); font: inherit; font-weight: 700; padding: 8px 2px; cursor: pointer; }
+    .sw-tabs button.on { border-bottom-color: #ff6122; }
+    .sw-card { background: var(--bg-card); border-bottom: 1px solid var(--border-ornate); padding: 16px 12px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+    .sw-top { display: flex; gap: 14px; flex: 1 1 280px; min-width: 0; }
+    .sw-cover { width: 92px; height: 140px; flex: none; background: var(--bg-deep) center/cover; cursor: pointer; }
+    .sw-info { min-width: 0; }
+    .sw-title { color: var(--text-main); text-decoration: none; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+    .sw-counts { display: flex; gap: 20px; margin-top: 6px; color: var(--text-sub); font-size: .9rem; }
+    .sw-counts span { display: inline-flex; align-items: center; gap: 5px; }
+    .sw-counts svg, .sw-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+    .sw-btns { display: flex; flex-direction: column; gap: 10px; flex: 1 1 250px; max-width: 320px; }
+    .sw-write { display: flex; gap: 1px; } .sw-write > button { flex: 1; padding: 12px; border-radius: 0 6px 6px 0 !important; } .sw-write summary { padding: 12px 18px; border-radius: 6px 0 0 6px !important; }
+    .sw-row2 { display: flex; gap: 8px; } .sw-row2 > button { flex: 1; }
+    .sw-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: transparent; border: 1px solid var(--border-ornate); border-radius: 6px; color: var(--text-main); font: inherit; font-weight: 700; padding: 10px 12px; cursor: pointer; }
+    .sw-dd { position: relative; flex: none; } .sw-dd > summary { list-style: none; cursor: pointer; } .sw-dd > summary::-webkit-details-marker { display: none; }
+    .sw-dd > div { position: absolute; top: 110%; left: 0; z-index: 30; min-width: 170px; background: var(--bg-card); border: 1px solid var(--border-ornate); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .sw-chs { flex: 1 1 100%; }
+    .sf-name { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 0 8px; } .sf-name small { color: var(--text-sub); }
+    .ed-add { display: flex; justify-content: flex-end; padding: 8px 0 14px; border-bottom: 1px solid var(--border-ornate); } .ed-add button { padding: 10px 18px; }
+    .ed-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 2px; border-bottom: 1px solid var(--border-ornate); }
+    .ed-main { flex: 1; min-width: 0; cursor: pointer; overflow-wrap: anywhere; } .ed-main .st-meta { margin: 2px 0; }
     .cl-cover { width: 62%; max-width: 180px; aspect-ratio: 2/3; flex: none; border: 1px solid var(--border-ornate); background: var(--bg-card) center/cover; display: flex; align-items: center; justify-content: center; cursor: pointer; }
     .cl-lib { width: 100%; margin-top: 4px; border: 1px solid var(--border-ornate); border-radius: 999px; background: var(--text-main); color: var(--bg-deep); font: inherit; font-weight: 700; padding: 13px 8px; cursor: pointer; }
     .cl-item { display: block; width: 100%; direction: ltr; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: none; color: var(--text-main); font: inherit; padding: 15px 22px; cursor: pointer; }
@@ -2399,8 +2422,33 @@
       const { data: w } = await sb.from('works').select('title,content,genre,age_rating,note,tags').eq('id', wid).eq('user_id', user.id).maybeSingle();
       return w && withPending(wid, w);
     }
-    function renderEditChapters(wid, content) {
-      document.getElementById('edit-chapters').innerHTML = '<h3 class="sf-sec">الفصول</h3>' + parseChapters(content).map((c, k) => `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span><button type="button" class="btn" onclick="openEditChapter('${wid}', ${k})">تعديل</button></div>`).join('') + '<p></p>';
+    function setEdTab(t) {
+      const index = t === 'index';
+      document.getElementById('edit-chapters').style.display = index ? 'block' : 'none';
+      document.getElementById('story-card').style.display = index ? 'none' : '';
+      document.querySelectorAll('#sf-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.ed === t));
+    }
+    async function renderEditChapters(wid, content) {
+      const [cr, cm, cd, q, dr] = await Promise.all([
+        sb.from('chapter_reads').select('*').eq('work_id', wid),
+        sb.from('comments').select('chapter').eq('work_id', wid),
+        sb.from('chapter_dates').select('title,published_at').eq('work_id', wid),
+        sb.from('chapter_queue').select('*').eq('user_id', user.id).eq('work_id', wid).in('status', ['pending', 'approved']).order('created_at'),
+        sb.from('drafts').select('*').eq('user_id', user.id).order('updated_at', { ascending: false }),
+        loadLikes()]);
+      if (editingId !== wid) return;
+      const dates = {}; (cd.data || []).forEach((d) => dates[d.title] = d.published_at);
+      const dots = (items) => `<details class="sw-dd"><summary class="sw-btn" aria-label="خيارات">•••</summary><div>${items}</div></details>`;
+      const row = (title, state, date, open, counts, menu) => `<div class="ed-row"><div class="ed-main" ${open ? `onclick="${open}"` : ''}><strong>${escapeHtml(title)}</strong><div class="st-meta"><b>${state}</b>${date ? ' - ' + date : ''}</div>${counts}</div>${menu}</div>`;
+      const published = parseChapters(content).map((c, k) => {
+        const r = (cr.data || []).find((x) => x.chapter === k), title = c.title || 'الفصل ' + (k + 1), edit = `openEditChapter('${wid}', ${k})`;
+        return row(title, 'منشورة', swDate(dates[c.title]), edit, swCounts((cm.data || []).filter((x) => x.chapter === k).length, chLikes[chKey(wid, k)] || 0, r ? r.reads : 0),
+          dots(`<button type="button" class="btn" onclick="${edit}">تعديل</button><button type="button" class="btn btn-reject" onclick="deleteChapter('${wid}', ${k})">حذف</button>`));
+      });
+      const queued = (q.data || []).map((c) => row(c.title, c.status === 'pending' ? 'بانتظار موافقة المالكة' : 'مجدول', c.publish_at ? fmt(c.publish_at) : '', '', '', ''));
+      const drafts = (dr.data || []).filter((d) => d.data && d.data.kind === 'chapter' && d.data.work_id === wid).map((d) => { const open = `openAddChapter('${wid}','${d.id}')`;
+        return row(d.data.title || 'فصل دون عنوان', 'مسودة', swDate(d.updated_at), open, '', dots(`<button type="button" class="btn" onclick="${open}">متابعة</button><button type="button" class="btn btn-reject" onclick="delChapterDraft('${d.id}')">حذف</button>`)); });
+      document.getElementById('edit-chapters').innerHTML = `<div class="ed-add"><button type="button" class="btn sw-orange" onclick="openAddChapter('${wid}')">＋ فصل جديد</button></div>` + [...published, ...queued, ...drafts].join('');
     }
     async function startEdit(id) {
       const { data: m } = await sb.from('works').select(OWN_COLS).eq('id', id).eq('user_id', user.id).maybeSingle();
@@ -2410,7 +2458,7 @@
       f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
       f('tags-input').value = (w.tags || []).join('، '); f('note-input').value = w.note || ''; f('content-input').value = w.content;
       setSel('type-input', w.work_type || 'رواية'); f('status-input').value = w.completed ? 'done' : 'ongoing'; syncStatusField();
-      editingId = id; setEditUI(true); renderEditChapters(id, w.content); openStoryForm(); switchTab('writer');
+      editingId = id; setEditUI(true); document.getElementById('sf-title').textContent = w.title; document.getElementById('edit-chapters').innerHTML = '<p class="st-meta">جارٍ التحميل...</p>'; openStoryForm(); switchTab('writer'); renderEditChapters(id, w.content);
     }
     async function doEdit() {
       const f = (i) => document.getElementById(i);
@@ -2642,6 +2690,11 @@
       document.getElementById('content-wrap').style.display = on ? 'none' : '';
       if (!on) document.getElementById('edit-chapters').innerHTML = '';
       const t = document.getElementById('sf-title'); if (t) t.textContent = on ? 'تعديل القصة' : 'قصة جديدة';
+      if (!document.getElementById('sf-tabs')) return;
+      document.getElementById('sf-small').style.display = on ? '' : 'none';
+      document.getElementById('sf-tabs').style.display = on ? 'flex' : 'none';
+      document.getElementById('sf-save').textContent = on ? 'حفظ' : 'إرسال للمراجعة';
+      setEdTab('details');
     }
     function showStoriesView() { if (!sb) return; document.getElementById('stories-view').style.display = 'block'; document.getElementById('story-form-view').style.display = 'none'; }
     function openStoryForm() { if (!sb) return; formOpen = true; document.getElementById('stories-view').style.display = 'none'; document.getElementById('story-form-view').style.display = 'block'; window.scrollTo(0, 0); }
@@ -2660,8 +2713,9 @@
       const sv = document.createElement('div'); sv.id = 'stories-view';
       const fv = document.createElement('div'); fv.id = 'story-form-view'; fv.style.display = 'none';
       sec.insertBefore(sv, card); sec.insertBefore(fv, card);
-      fv.innerHTML = '<div class="sf-bar"><button type="button" class="btn" onclick="closeStoryForm()">→ تراجع</button><strong id="sf-title">قصة جديدة</strong><button type="button" class="btn btn-gold" onclick="document.getElementById(\'writer-form\').requestSubmit()">إرسال للمراجعة</button></div>';
-      fv.appendChild(card);
+      fv.innerHTML = '<div class="sf-bar"><button type="button" class="btn" onclick="closeStoryForm()">→ تراجع</button><div class="sf-name"><small id="sf-small" style="display:none">تحرير تفاصيل القصة</small><strong id="sf-title">قصة جديدة</strong></div><button type="button" id="sf-save" class="btn sw-orange" onclick="document.getElementById(\'writer-form\').requestSubmit()">إرسال للمراجعة</button></div><div id="sf-tabs" class="sw-tabs" style="display:none"><button type="button" data-ed="details" onclick="setEdTab(\'details\')">تفاصيل القصة</button><button type="button" data-ed="index" onclick="setEdTab(\'index\')">الفهرس</button></div>';
+      card.id = 'story-card'; fv.appendChild(card);
+      const ed = document.getElementById('edit-chapters'); ed.className = 'card'; ed.style.display = 'none'; fv.appendChild(ed);
     })();
 
     /* ===== مسودات الفصول (في الحساب) ===== */
@@ -3135,52 +3189,56 @@
       const w = myWorksCache[id], chs = parseChapters(w.content);
       box.innerHTML = chs.map((c, k) => { const r = (cr.data || []).find((x) => x.chapter === k); return `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span><span class="st-meta">👁 ${r ? r.reads : 0} • 💬 ${(cm.data || []).filter((x) => x.chapter === k).length}</span></div>`; }).join('');
     }
+    let swTab = 'pub';
+    const swIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const SW_IC = {
+      eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
+      star: '<path fill="currentColor" d="M12 3l2.8 5.8 6.2.8-4.6 4.3 1.2 6.1-5.6-3.1L6.4 20l1.2-6.1L3 9.6l6.2-.8z"/>',
+      chat: '<path fill="currentColor" d="M12 4c-5 0-9 3.1-9 7 0 2 1 3.700 2.700 5L5 20l4.300-2.200c.9.2 1.800.2 2.700.2 5 0 9-3.100 9-7s-4-7-9-7z"/>',
+      bars: '<path d="M5 21V11M12 21V4M19 21v-7" stroke-width="3.5"/>',
+      share: '<circle cx="18" cy="5" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8.300 11l7.400-4.500M8.300 13l7.400 4.500"/>'
+    };
+    const swCounts = (c, st, v) => `<div class="sw-counts"><span>${swIc(SW_IC.eye)}${v}</span><span>${swIc(SW_IC.star)}${st}</span><span>${swIc(SW_IC.chat)}${c}</span></div>`;
+    const swDate = (d) => d ? new Date(d).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+    function setSwTab(t) { swTab = t; renderMyWorks(); }
+    async function openStoryEditor(id) { await startEdit(id); setEdTab('index'); }
     async function renderMyWorks() {
       const sv = document.getElementById('stories-view'); if (!sv || !sb) return;
       const old = document.getElementById('my-works-box'); if (old) old.innerHTML = '';
       if (!formOpen) showStoriesView();
       if (!user || !profile) { sv.innerHTML = '<div class="card st-empty"><p>سجّلي الدخول لتبدئي الكتابة.</p><button class="btn btn-gold" onclick="switchTab(\'auth\')">تسجيل الدخول</button></div>'; return; }
-      const [w, q, dr] = await Promise.all([
+      const [w, dr] = await Promise.all([
         sb.from('works').select(OWN_COLS).eq('user_id', user.id).order('created_at', { ascending: false }),
-        sb.from('chapter_queue').select('*').eq('user_id', user.id).in('status', ['pending', 'approved']).order('created_at'),
         sb.from('drafts').select('*').eq('user_id', user.id).order('updated_at', { ascending: false })]);
-      const data = w.data || [], qBy = {}, dBy = {}; myWorksCache = {}; data.forEach((x) => myWorksCache[x.id] = x);
-      const rv = await sb.from('work_revisions').select('work_id,content').eq('user_id', user.id).eq('status', 'pending');
-      const rev = {}; (rv.data || []).forEach((r) => rev[r.work_id] = r.content);
+      const data = w.data || [], dBy = {}; myWorksCache = {}; data.forEach((x) => myWorksCache[x.id] = x);
       const cmc = {};
       if (data.length) { const c = await sb.from('comments').select('work_id').in('work_id', data.map((x) => x.id)); (c.data || []).forEach((x) => cmc[x.work_id] = (cmc[x.work_id] || 0) + 1); }
-      (q.data || []).forEach((c) => (qBy[c.work_id] = qBy[c.work_id] || []).push(c));
       (dr.data || []).filter((d) => d.data && d.data.kind === 'chapter').forEach((d) => (dBy[d.data.work_id] = dBy[d.data.work_id] || []).push(d));
-      const head = '<div class="st-head"><h2>قصصي</h2><button class="btn btn-gold" onclick="newStory()">＋ اكتب قصة</button></div><div><span class="st-tab">كل القصص</span></div>';
-      if (!data.length) {
-        sv.innerHTML = head + `<div class="card st-empty"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="color:var(--silver-muted)"><path d="M5 4v16"/><path d="M10 4v16"/><path d="M15 5.5l4 14.5"/></svg>
-          <p>مرحبًا، ${escapeHtml(profile.username)}! لم تقومي بكتابة أي قصة بعد.</p><button class="btn btn-gold" onclick="newStory()">＋ اكتب قصة</button></div>`;
-        return;
-      }
-      sv.innerHTML = head + data.map((x) => {
-        const chs = parseChapters(x.content), ok = x.status === 'approved', unpub = x.status === 'unpublished', nd = (dBy[x.id] || []).length;
-        const label = ok ? (chs.length === 1 ? 'فصل (1) منشور' : chs.length + ' فصلًا منشورًا') : (unpub ? 'غير منشورة' : 'قيد المراجعة');
-        const when = x.updated_at || x.created_at, dt = when ? new Date(when).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
-        const cover = coverImg({ id: ok ? x.id : '', cover: AV_OK.test(x.cover || '') ? x.cover : '' }, 100, 140) || '<div style="width:100px;height:140px;border-radius:8px;background:var(--bg-deep)"></div>';
-        return `<div class="sw-row">
-          <div class="sw-main">${cover}<div><h3>${escapeHtml(x.title)}</h3>
-            <div class="sw-sub">${label}${nd ? ' - ' + nd + ' مسودة' : ''}</div>${stBadge(x)}
-            <div class="st-meta">تم التحديث ${dt}</div>
-            <div class="st-meta">💬 ${cmc[x.id] || 0} &nbsp; ★ ${likeCount(x.id)} &nbsp; 👁 ${x.reads || 0}</div></div></div>
-          <div class="sw-actions">
-            ${ok ? `<details class="sw-menu"><summary class="btn btn-gold">واصل الكتابة ⌄</summary><div><button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل جديد</button><button class="btn" onclick="startEdit('${x.id}')">تعديل بيانات القصة</button></div></details>` : ''}
-            <button class="btn" onclick="toggleStats('${x.id}')">الإحصائيات</button>${ok && isNovel(x) ? ` <button class="btn" onclick="setCompleted('${x.id}', ${!x.completed})">${x.completed ? 'إعادتها إلى مستمرة' : 'تحديد كمكتملة'}</button>` : ''}
-            ${ok ? `<button class="btn" onclick="shareWork('${x.id}')">شارك</button>` : ''}
-            <details class="pf-menu"><summary>⋮</summary><div><button class="btn" onclick="previewMyWork('${x.id}')">معاينة</button>${ok ? `<button class="btn" onclick="setMyVisibility('${x.id}', false)">إلغاء النشر</button>` : ''}${unpub ? `<button class="btn btn-gold" onclick="setMyVisibility('${x.id}', true)">إعادة النشر</button>` : ''}<button class="btn btn-reject" onclick="deleteMyWork('${x.id}')">احذف القصة</button></div></details>
+      if (editingId && formOpen) { const n = await loadForEdit(editingId); if (n) renderEditChapters(editingId, n.content); }
+      const head = '<div class="st-head"><h2>قصصي</h2><button class="btn sw-orange" onclick="newStory()">＋ قصة جديدة</button></div>';
+      if (!data.length) { sv.innerHTML = head + `<div class="card st-empty"><p>مرحبًا، ${escapeHtml(profile.username)}! لم تقومي بكتابة أي قصة بعد.</p><button class="btn sw-orange" onclick="newStory()">＋ اكتب قصة</button></div>`; return; }
+      const list = data.filter((x) => swTab === 'all' || x.status === 'approved');
+      const tabs = `<div class="sw-tabs"><button class="${swTab === 'pub' ? 'on' : ''}" onclick="setSwTab('pub')">منشورة</button><button class="${swTab === 'all' ? 'on' : ''}" onclick="setSwTab('all')">كل القصص</button></div>`;
+      sv.innerHTML = head + tabs + (list.map((x) => {
+        const n = parseChapters(x.content).length, ok = x.status === 'approved', unpub = x.status === 'unpublished', nd = (dBy[x.id] || []).length;
+        const label = ok ? (n === 1 ? 'فصل (1) منشور' : n === 2 ? 'فصلان (2) منشوران' : n + (n <= 10 ? ' فصول منشورة' : ' فصلًا منشورًا')) : (unpub ? 'غير منشورة' : 'قيد المراجعة');
+        const open = ok ? `openStoryEditor('${x.id}')` : `previewMyWork('${x.id}')`;
+        const cover = x.cover && AV_OK.test(x.cover) ? `style="background-image:url('${x.cover}')"` : '';
+        return `<div class="sw-card">
+          <div class="sw-top"><div class="sw-cover" ${cover} onclick="${open}"></div>
+            <div class="sw-info"><a href="#" class="sw-title" onclick="event.preventDefault();${open}">${escapeHtml(x.title)}</a>
+              <div class="sw-sub">${label}${nd ? ' - ' + nd + ' مسودة' : ''}</div>${ok ? '' : stBadge(x)}
+              <div class="st-meta">تم التحديث ${swDate(x.updated_at || x.created_at)}</div>
+              ${swCounts(cmc[x.id] || 0, likeCount(x.id), x.reads || 0)}</div></div>
+          <div class="sw-btns">
+            ${ok ? `<div class="sw-write"><button class="sw-orange" onclick="openAddChapter('${x.id}')">واصل الكتابة</button><details class="sw-dd"><summary class="sw-orange" aria-label="خيارات الكتابة">⌄</summary><div><button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل جديد</button><button class="btn" onclick="openStoryEditor('${x.id}')">الفهرس</button><button class="btn" onclick="startEdit('${x.id}')">تفاصيل القصة</button></div></details></div>` : ''}
+            <div class="sw-row2"><button class="sw-btn" onclick="toggleStats('${x.id}')">${swIc(SW_IC.bars)}الإحصائيات</button>
+              ${ok ? `<button class="sw-btn" onclick="shareWork('${x.id}')">${swIc(SW_IC.share)}شارك</button>` : ''}
+              <details class="sw-dd"><summary class="sw-btn" aria-label="المزيد">•••</summary><div><button class="btn" onclick="previewMyWork('${x.id}')">معاينة</button>${ok && isNovel(x) ? `<button class="btn" onclick="setCompleted('${x.id}', ${!x.completed})">${x.completed ? 'إعادتها إلى مستمرة' : 'تحديد كمكتملة'}</button>` : ''}${ok ? `<button class="btn" onclick="setMyVisibility('${x.id}', false)">إلغاء النشر</button>` : ''}${unpub ? `<button class="btn" onclick="setMyVisibility('${x.id}', true)">إعادة النشر</button>` : ''}<button class="btn btn-reject" onclick="deleteMyWork('${x.id}')">احذف القصة</button></div></details></div>
           </div>
           <div id="stats-${x.id}" class="sw-chs" style="display:none"></div>
-          <div class="sw-chs">${parseChapters(rev[x.id] || x.content).map((c, k) => `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span>${ok ? `<span><button class="btn" onclick="openEditChapter('${x.id}', ${k})">تعديل</button> <button class="btn btn-reject" onclick="deleteChapter('${x.id}', ${k})">حذف</button></span>` : ''}</div>`).join('')}
-            ${rev[x.id] ? '<div class="st-meta">⏳ فيه تعديلات بانتظار المراجعة</div>' : ''}
-            ${(qBy[x.id] || []).map((c) => `<div class="sw-chrow" style="opacity:.75">⏳ ${escapeHtml(c.title)} — ${c.status === 'pending' ? 'بانتظار موافقة المالكة' : (c.publish_at ? 'سيُنشر ' + fmt(c.publish_at) : 'يُنشر الآن')}</div>`).join('')}
-            ${(dBy[x.id] || []).map((d) => `<div class="sw-chrow" style="opacity:.85"><span>📝 مسودة: ${escapeHtml(d.data.title || 'فصل دون عنوان')}</span><span><button class="btn" onclick="openAddChapter('${x.id}','${d.id}')">متابعة</button> <button class="btn btn-reject" onclick="delChapterDraft('${d.id}')">حذف</button></span></div>`).join('')}
-            ${ok ? `<button class="story-add" onclick="openAddChapter('${x.id}')">＋ إضافة فصل جديد</button>` : ''}</div>
         </div>`;
-      }).join('');
+      }).join('') || '<div class="card st-empty"><p>لا توجد قصص منشورة بعد.</p></div>');
     }
 
     /* ===== بحث الأعضاء + اختيار المستلم من المتابَعين ===== */
