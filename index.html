@@ -1253,7 +1253,7 @@
 
       <p class="contact-link"><a href="#" onclick="event.preventDefault();openLegal('policy')">سياستنا</a> &nbsp;•&nbsp; <a href="#" onclick="event.preventDefault();openLegal('about')">من نحن</a> &nbsp;•&nbsp; <a href="#" onclick="event.preventDefault();openContact()">تواصل معنا</a></p>
       <footer>
-        منصة <strong>أَثَر (Athar)</strong> — جميع الحقوق محفوظة للكاتب والكاتبة ولمالكة المنصة © ٢٠٢٦
+        منصة <strong>أَثَر (Athar)</strong> — جميع الحقوق محفوظة للكاتب والكاتبة ولمالكة المنصة © <span id="current-year"></span>
       </footer>
     </div>
   </div>
@@ -3755,6 +3755,9 @@
     }
 
     if (sb) { (saved ? loadUser().then(() => { if (navCur === saved && saved.tab !== 'reader' && saved.tab !== 'story') restorePage(saved); }) : loadUser().then(() => { if (pendingU && viewing === pendingU) renderProfile(); })); setInterval(() => { if (!document.hidden) cloudPull(); }, 30000); }
+
+    const currentYear = document.getElementById('current-year');
+    if (currentYear) currentYear.textContent = new Date().getFullYear().toLocaleString('ar-EG', { useGrouping: false });
 
     setDisplayMode(localStorage.getItem(DISPLAY_MODE_KEY));
 
