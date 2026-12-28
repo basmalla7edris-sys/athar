@@ -1138,9 +1138,9 @@
         </div>
         <div id="st-colors" hidden></div>
         <input type="file" id="st-file" accept="image/*" style="display:none" />
-        <div id="st-preview" style="display:none"><img id="st-preview-img" alt="" /><button type="button" class="stc-remove" onclick="clearStImage()">إزالة الصورة</button></div>
-        <textarea id="st-text" maxlength="700" placeholder="اكتبي حالتك..."></textarea>
-        <div class="stc-bottom"><button type="button" id="st-post" class="wa-send" aria-label="نشر الحالة"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div>
+        <div id="st-preview" style="display:none"><img id="st-preview-img" alt="" /></div>
+        <div class="stc-cap"><button type="button" class="stc-pick" onclick="document.getElementById('st-file').click()" aria-label="تغيير الصورة"><svg viewBox="0 0 24 24"><path d="M13 4H4v16h16v-9M19 2v6M16 5h6M5 17l4-5 3 4 2-2 4 4"/></svg></button><textarea id="st-text" maxlength="700" placeholder="اكتبي حالتك..."></textarea></div>
+        <div class="stc-bottom" dir="ltr"><button type="button" id="st-post" class="wa-send" aria-label="نشر الحالة"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div>
       </div>
       <style>
         .st-row { display: flex; align-items: center; gap: 14px; padding: 10px 2px; cursor: pointer; }
@@ -1158,12 +1158,21 @@
         #st-colors[hidden] { display: none; }
         #st-compose textarea#st-text { flex: 1; min-height: 0; width: 100%; margin: 0; border: 0; outline: 0; resize: none; background: transparent; box-shadow: none; color: #fff; text-align: center; font-size: 1.7rem; line-height: 1.7; padding: 22vh 24px 10px; }
         #st-text::placeholder { color: rgba(255,255,255,.45); }
-        #st-preview { flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-        #st-preview img { max-width: 100%; max-height: calc(100% - 50px); object-fit: contain; }
-        .stc-remove { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
+        #st-preview { flex: 1; min-height: 0; align-items: center; justify-content: center; }
+        #st-preview img { width: 100%; height: 100%; object-fit: contain; }
+        .stc-cap { display: contents; }
+        .stc-pick { display: none; background: none; border: 0; color: #fff; padding: 0; flex: none; cursor: pointer; }
+        .stc-pick svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
         #st-compose.has-img { background: #000 !important; }
-        #st-compose.has-img textarea#st-text { flex: none; height: 90px; font-size: 1rem; padding: 12px 18px; }
-        .stc-bottom { display: flex; justify-content: flex-end; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: rgba(0,0,0,.25); }
+        .has-img .stc-top { position: absolute; top: 0; left: 0; z-index: 1; }
+        .has-img .stc-top .stc-btn:not(:first-child) { display: none; }
+        .has-img .stc-cap { display: flex; align-items: center; gap: 14px; margin: 8px 10px; padding: 10px 18px; border-radius: 28px; background: #151b1f; }
+        .has-img .stc-pick { display: flex; }
+        #st-compose.has-img textarea#st-text { flex: 1; min-width: 0; height: auto; min-height: 0; field-sizing: content; max-height: 90px; font-size: 1.05rem; line-height: 1.6; padding: 2px 0; text-align: start; }
+        .has-img .stc-bottom { background: #0b1014; }
+        #st-compose .stc-bottom .wa-send { width: 54px; height: 54px; }
+        #st-compose .wa-send svg { transform: none; }
+        .stc-bottom { flex: none; display: flex; justify-content: flex-end; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: rgba(0,0,0,.25); }
         .st-pic { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; margin: 8px 0; }
         .st-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
         .st-cap { width: 100%; max-width: 600px; margin-bottom: 10px; line-height: 1.7; }
@@ -1914,11 +1923,11 @@
     }
     function openCompose(photo) {
       if (!sb || !user) { showToast('سجّلي الدخول أولًا'); return switchTab('auth'); }
-      drawColors(); document.getElementById('st-colors').hidden = true;
+      clearStImage(); drawColors(); document.getElementById('st-colors').hidden = true;
       document.getElementById('st-compose').style.display = 'flex';
       if (photo) document.getElementById('st-file').click(); else document.getElementById('st-text').focus();
     }
-    function closeCompose() { document.getElementById('st-compose').style.display = 'none'; }
+    function closeCompose() { clearStImage(); document.getElementById('st-compose').style.display = 'none'; }
     async function loadStatuses() {
       drawColors();
       const strip = document.getElementById('st-strip');
@@ -1985,7 +1994,7 @@
       showSt();
     });
     let stImage = '';
-    function clearStImage() { document.getElementById('st-compose').classList.remove('has-img'); stImage = ''; document.getElementById('st-file').value = ''; document.getElementById('st-preview').style.display = 'none'; }
+    function clearStImage() { document.getElementById('st-text').placeholder = 'اكتبي حالتك...'; document.getElementById('st-compose').classList.remove('has-img'); stImage = ''; document.getElementById('st-file').value = ''; document.getElementById('st-preview').style.display = 'none'; }
     document.getElementById('st-file').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
       const url = URL.createObjectURL(f), img = new Image();
@@ -1994,7 +2003,7 @@
         c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url); stImage = c.toDataURL('image/jpeg', 0.72);
-        document.getElementById('st-preview-img').src = stImage; document.getElementById('st-preview').style.display = 'flex'; document.getElementById('st-compose').classList.add('has-img');
+        document.getElementById('st-preview-img').src = stImage; document.getElementById('st-preview').style.display = 'flex'; document.getElementById('st-compose').classList.add('has-img'); document.getElementById('st-text').placeholder = 'أضيفي تعليقًا...'; document.getElementById('st-colors').hidden = true;
       };
       img.onerror = () => { URL.revokeObjectURL(url); clearStImage(); showToast('تعذّر فتح الصورة'); };
       img.src = url;
