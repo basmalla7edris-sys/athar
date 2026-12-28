@@ -1072,6 +1072,7 @@
 
       <section id="tab-reports" class="section"><div id="tickets-box"></div>
         <div id="queue-box"></div>
+        <div class="card"><h3>نسخة احتياطية</h3><p class="st-meta">تنزيل الروايات والفصول المعلقة والحسابات والتعليقات والمتابعات والبلاغات في ملف واحد. احفظيه في مكان خاص.</p><button type="button" class="btn btn-gold" id="backup-btn" onclick="downloadBackup()">تنزيل نسخة احتياطية</button></div>
         <div id="reports-box"></div></section>
 
       <section id="tab-status" class="section">
@@ -1129,6 +1130,19 @@
         .sp-add { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 1px solid var(--text-main); background: transparent; color: var(--text-main); font-size: 1.5rem; cursor: pointer; }
       </style>
       <div id="st-view" style="display:none;position:fixed;inset:0;z-index:9999"></div>
+      <div id="ask-modal" style="display:none">
+        <div class="ask-box" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+          <h3 id="ask-title"></h3><p id="ask-msg"></p>
+          <textarea id="ask-input" rows="4"></textarea>
+          <div class="ask-actions"><button type="button" class="btn btn-gold" id="ask-ok"></button><button type="button" class="btn" id="ask-no">إلغاء</button></div>
+        </div>
+      </div>
+      <style>
+        #ask-modal { position: fixed; inset: 0; z-index: 10002; background: rgba(0,0,0,.65); align-items: center; justify-content: center; padding: 18px; }
+        .ask-box { width: 100%; max-width: 420px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-ornate); border-radius: 18px; padding: 18px; }
+        .ask-box h3 { margin: 0 0 8px; } .ask-box textarea { width: 100%; margin: 6px 0; }
+        .ask-actions { display: flex; gap: 8px; margin-top: 10px; }
+      </style>
       <div id="st-compose" style="display:none">
         <div class="stc-top" dir="ltr">
           <button type="button" class="stc-btn" onclick="closeCompose()" aria-label="إغلاق">✕</button>
@@ -1652,15 +1666,6 @@
       jset(LIB_KEY, l); cloudLib(id, l.includes(id)); updateBadges(); renderLibrary(); renderMyLib();
       showToast(l.includes(id) ? 'تم الحفظ في مكتبتك' : 'تمت الإزالة من مكتبتك');
     }
-    function renderMyLib() {
-      const ids = jget(LIB_KEY, []), works = getPublishedWorks().filter((w) => ids.includes(w.id));
-      document.getElementById('mylib-grid').innerHTML = works.length ? works.map((w) => `
-        <div class="novel-item"><div><span class="badge">${escapeHtml(w.workType || 'رواية')}</span>
-        <h3>${escapeHtml(w.title)}</h3><p>بقلم: <strong ${w.userId ? `style="cursor:pointer;text-decoration:underline" onclick="openProfile('${w.userId}')"` : ''}>${escapeHtml(w.author)}</strong>${vb(w.userId)}${w.ageRating && w.ageRating !== 'all' ? ' <span class="badge">+' + w.ageRating + '</span>' : ''}</p></div>
-        <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">قراءة</button>
-        <button class="btn btn-reject" onclick="toggleLib('${w.id}')">إزالة</button></div></div>`).join('')
-        : '<div class="card"><p>مكتبتك فارغة. احفظ أعمالًا من المكتبة العامة بزر ☆.</p></div>';
-    }
     function notify(to, text, toId, link) {
       if (sb) {
         if (toId) { cloudInsert('notifications', { id: 'n' + Date.now() + Math.random().toString(36).slice(2, 8), to_id: toId, text, link: link || null }).then(() => { if (user && toId === user.id) cloudPull(); }); }
@@ -1678,12 +1683,6 @@
       nc.textContent = nUnread > 99 ? '99+' : nUnread; nc.classList.toggle('zero', nUnread === 0);
     }
     const fmt = (d) => new Date(d).toLocaleString('ar-EG');
-    function renderNotes() {
-      const l = myNotes();
-      document.getElementById('notes-list').innerHTML = l.length ? l.map((n) => `
-        <div class="card" style="${n.read ? 'opacity:.65' : ''}"><p>${n.read ? '' : '● '}${escapeHtml(n.text)}</p>
-        <p style="font-size:.8rem">${fmt(n.at)}</p></div>`).join('') : '<div class="card"><p>لا توجد إشعارات.</p></div>';
-    }
     function renderMessages() {
       if (sb) return renderChats();
       const me = myName();
@@ -1863,36 +1862,6 @@
       viewing = id; searchMode = false; profTab = 'about'; switchTab('profile');
     }
     const linkName = (id, n) => `<a href="#" style="text-decoration:underline" onclick="event.preventDefault();openProfile(${jsArg(id)})">${escapeHtml(n)}</a>`;
-    async function renderProfile() {
-      const box = document.getElementById('profile-box');
-      if (!sb) { box.innerHTML = '<div class="card"><p>غير متصل بقاعدة البيانات.</p></div>'; return; }
-      if (!viewing) { renderMemberSearch(); return; }
-      document.getElementById('member-search-card').style.display = 'none';
-      const [p, a, b, w] = await Promise.all([
-        sb.from('profiles').select('id,username,bio,banned,avatar').eq('id', viewing).maybeSingle(),
-        sb.from('follows').select('follower_id').eq('followed_id', viewing),
-        sb.from('follows').select('followed_id').eq('follower_id', viewing),
-        sb.from('works').select('id,title,work_type').eq('user_id', viewing).eq('status', 'approved')]);
-      if (!p.data) { box.innerHTML = '<div class="card"><p>العضو غير موجود.</p></div>'; return; }
-      const followers = (a.data || []).map((x) => x.follower_id), following = (b.data || []).map((x) => x.followed_id);
-      const names = {}, ids = [...new Set([...followers, ...following])];
-      if (ids.length) { const r = await sb.from('profiles').select('id,username').in('id', ids); (r.data || []).forEach((x) => names[x.id] = x.username); }
-      const mine = user && user.id === viewing, isF = user && followers.includes(user.id);
-      const list = (arr) => arr.length ? arr.map((i) => linkName(i, names[i] || '؟')).join(' ، ') : 'لا أحد بعد';
-      const saved = jget(LIB_KEY, []), savedWorks = getPublishedWorks().filter((x) => saved.includes(x.id));
-      box.innerHTML = `
-        <div class="card">${avatarHtml(p.data.avatar, p.data.username, 90)}<h2>${escapeHtml(p.data.username)}</h2>
-          <p>${escapeHtml(p.data.bio || (mine ? 'أضيفي نبذة عنك' : 'لا توجد نبذة'))}</p>
-          <p>المتابعون: <strong>${followers.length}</strong> &nbsp;|&nbsp; يتابع: <strong>${following.length}</strong></p>
-          ${mine ? '<button class="btn" onclick="editBio()">تعديل النبذة</button> <button class="btn" onclick="renameMe()">تغيير الاسم</button> <button class="btn" onclick="pickAvatar()">تغيير الصورة</button> <button class="btn btn-reject" onclick="removeAvatar()">إزالة الصورة</button>' : (user ? `<button class="btn btn-gold" onclick="toggleFollow('${viewing}', ${!!isF})">${isF ? 'إلغاء المتابعة' : 'متابعة'}</button>` : '<p>سجّلي الدخول للمتابعة.</p>')}
-        </div>
-        ${!mine && user ? `<div class="card"><button class="btn" onclick="reportIt('member','${viewing}')">إبلاغ عن العضو</button><button class="btn btn-reject" onclick="toggleBlock('${viewing}')">${myBlocks.has(viewing) ? 'إلغاء الحظر عن مراسلتي' : 'حظر من مراسلتي'}</button>${ownerUnlocked ? ` <button class="btn btn-reject" onclick="setBan('${viewing}', ${!p.data.banned})">${p.data.banned ? 'رفع الحظر' : 'حظر من النشر'}</button>` : ''}${p.data.banned ? '<p>هذا العضو محظور من النشر.</p>' : ''}</div>` : ''}
-        <div class="card"><h3>الأعمال المنشورة</h3>${(w.data || []).length ? w.data.map((x) => `<p>• ${escapeHtml(x.title)} <button class="btn btn-gold" onclick="openApprovedWork('${x.id}')">قراءة</button>${mine ? ` <button class="btn btn-gold" onclick="openAddChapter('${x.id}')">＋ فصل</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل</button>` : ''}</p>`).join('') : '<p>لا أعمال منشورة بعد.</p>'}</div>
-        <div class="card"><h3>يتابع</h3><p>${list(following)}</p><h3>المتابعون</h3><p>${list(followers)}</p></div>
-        ${mine ? '<div id="my-stats" class="card"></div>' : ''}
-        ${mine ? `<div class="card"><h3>رواياتي المحفوظة</h3>${savedWorks.length ? savedWorks.map((x) => `<p>• ${escapeHtml(x.title)} <button class="btn btn-gold" onclick="openApprovedWork('${x.id}')">قراءة</button> <button class="btn btn-reject" onclick="toggleLib('${x.id}');renderProfile()">إزالة</button></p>`).join('') : '<p>لم تحفظي شيئًا بعد، استخدمي زر ☆ في المكتبة.</p>'}</div>` : ''}`;
-      if (mine) loadMyStats();
-    }
     async function toggleFollow(id, isF) {
       if (!user) return;
       if (isF) await sb.from('follows').delete().eq('follower_id', user.id).eq('followed_id', id);
@@ -2152,14 +2121,6 @@
       if (!sb) return;
       sb.rpc('bump_read', { wid: id }).then(({ error }) => { if (error) console.warn('bump_read', error.message); });
     }
-    async function loadComments() {
-      const box = document.getElementById('comments-list');
-      if (!sb || !currentWorkId) { box.innerHTML = ''; return; }
-      const { data } = await sb.from('comments').select('*').eq('work_id', currentWorkId).eq('chapter', readerIdx).is('para', null).order('created_at');
-      const ids = [...new Set((data || []).map((x) => x.user_id))], nm = {}, av = {};
-      if (ids.length) { const q = await sb.from('profiles').select('id,username,avatar').in('id', ids); (q.data || []).forEach((x) => { nm[x.id] = x.username; av[x.id] = x.avatar; }); }
-      box.innerHTML = (data || []).length ? data.map((x) => `<div style="border-bottom:1px solid #8886;padding:6px 0">${avatarHtml(av[x.user_id], nm[x.user_id], 28)} <strong>${linkName(x.user_id, nm[x.user_id] || '؟')}</strong>${vb(x.user_id)} <span style="font-size:.75rem">${stAgo(x.created_at)}</span><p>${escapeHtml(x.text)}</p>${(user && (user.id === x.user_id || ownerUnlocked)) ? `<button class="btn btn-reject" onclick="delComment('${x.id}')">حذف</button>` : ''}</div>`).join('') : '<p>لا تعليقات بعد، كوني أول من يعلّق.</p>';
-    }
     async function delComment(id) { await sb.from('comments').delete().eq('id', id); loadComments(); }
     document.getElementById('cm-post').addEventListener('click', async () => {
       if (!sb || !user) { showToast('سجّلي الدخول للتعليق'); return switchTab('auth'); }
@@ -2214,41 +2175,9 @@
     document.getElementById('writer-form').addEventListener('reset', () => { pendingCover = ''; setTimeout(showCoverPreview, 0); });
     /* المسودات (على هذا الجهاز) */
     const DR_KEY = 'athar_drafts_v1', DR_F = ['title-input', 'type-input', 'genre-input', 'age-input', 'note-input', 'content-input'];
-    function saveDraft() {
-      const o = { id: 'd' + Date.now() }; DR_F.forEach((k) => o[k] = document.getElementById(k).value);
-      if (!o['title-input'] && !o['content-input']) return showToast('لا يوجد شيء لحفظه');
-      jset(DR_KEY, [o, ...jget(DR_KEY, [])].slice(0, 30)); renderDrafts(); showToast('تم حفظ المسودة على هذا الجهاز');
-    }
     function setSel(id, v) { const s = document.getElementById(id); if (![...s.options].some((o) => o.value === v)) s.add(new Option(v, v)); s.value = v; }
-    function loadDraft(id) { const o = jget(DR_KEY, []).find((x) => x.id === id); if (!o) return; DR_F.forEach((k) => setSel(k, o[k])); showToast('تم تحميل المسودة'); }
-    function delDraft(id) { jset(DR_KEY, jget(DR_KEY, []).filter((x) => x.id !== id)); renderDrafts(); }
-    function renderDrafts() {
-      const d = jget(DR_KEY, []);
-      document.getElementById('drafts-box').innerHTML = d.length ? '<div class="card"><h3>مسوداتي</h3>' + d.map((x) => `<p>• ${escapeHtml(x['title-input'] || 'بدون عنوان')} <button class="btn" type="button" onclick="loadDraft('${x.id}')">فتح</button> <button class="btn btn-reject" type="button" onclick="delDraft('${x.id}')">حذف</button></p>`).join('') + '</div>' : '';
-    }
     renderDrafts();
     /* تعديل عمل منشور */
-    function setEditUI(on) {
-      document.querySelector('#writer-form button[type=submit]').textContent = on ? 'حفظ التعديلات' : 'إرسال للمراجعة';
-    }
-    async function startEdit(id) {
-      const { data: w } = await sb.from('works').select(OWN_COLS).eq('id', id).eq('user_id', user.id).maybeSingle();
-      if (!w) return showToast('تعذّر فتح العمل');
-      const f = (i) => document.getElementById(i);
-      f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
-      f('note-input').value = w.note || ''; f('content-input').value = w.content;
-      editingId = id; editingChapters = parseChapters(w.content).length; setEditUI(true); switchTab('writer'); showToast('وضع التعديل: عدّلي ثم اضغطي حفظ التعديلات');
-    }
-    async function doEdit() {
-      const f = (i) => document.getElementById(i);
-      const patch = { title: f('title-input').value.trim(), genre: f('genre-input').value, content: f('content-input').value.trim(), age_rating: f('age-input').value, note: f('note-input').value.trim() };
-      if (pendingCover) patch.cover = pendingCover;
-      if (parseChapters(patch.content).length > editingChapters) patch.updated_at = new Date().toISOString();
-      if (!patch.title || !patch.content) return;
-      const { error } = await sb.from('works').update(patch).eq('id', editingId);
-      if (error) return showToast(error.message);
-      editingId = null; f('writer-form').reset(); setEditUI(false); showToast('تم تحديث العمل'); await cloudPull(); switchTab('library');
-    }
     /* إحصائيات الكاتب */
     function bumpChapter(id, ch) {
       if (!sb) return;
@@ -2315,16 +2244,6 @@
     }
     const FONTS = { 'Cairo': "'Cairo', sans-serif", 'Tajawal': "'Tajawal', sans-serif", 'Amiri': "'Amiri', serif", 'Noto Naskh Arabic': "'Noto Naskh Arabic', serif", 'Scheherazade New': "'Scheherazade New', serif", 'El Messiri': "'El Messiri', sans-serif" };
     const FK = { site: 'athar_sitefont', read: 'athar_readfont', size: 'athar_readsize' };
-    function applyReaderStyle() {
-      const rc = document.getElementById('reader-content'); if (!rc) return;
-      const rf = localStorage.getItem(FK.read), rs = localStorage.getItem(FK.size);
-      rc.style.fontFamily = rf && FONTS[rf] ? FONTS[rf] : ''; rc.style.fontSize = rs ? rs + 'px' : '';
-    }
-    function applyFonts() {
-      const sf = localStorage.getItem(FK.site);
-      if (sf && FONTS[sf]) document.documentElement.style.setProperty('--site-font', FONTS[sf]); else document.documentElement.style.removeProperty('--site-font');
-      applyReaderStyle();
-    }
     (function initFonts() {
       const opts = (def) => `<option value="">${def}</option>` + Object.keys(FONTS).map((f) => `<option value="${f}">${f}</option>`).join('');
       const sf = document.getElementById('site-font'), rf = document.getElementById('reader-font'), rs = document.getElementById('reader-size'), lb = document.getElementById('rs-val');
@@ -2354,19 +2273,6 @@
 
     /* ===== تعليقات الفقرات ===== */
     let paraData = {}, paraNames = {}, paraAv = {}, openPara = null;
-    function renderParas(text) {
-      const box = document.getElementById('reader-content'); box.innerHTML = ''; openPara = null; paraData = {};
-      let i = 0;
-      String(text || '').split('\n').forEach((t) => {
-        if (!t.trim()) return;
-        const p = document.createElement('p'); p.className = 'para';
-        const sp = document.createElement('span'); sp.textContent = t.trim(); p.appendChild(sp);
-        if (sb) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pbubble'; b.id = 'pb' + i; b.textContent = '💬'; const k = i; b.onclick = () => toggleParaPanel(k); p.appendChild(b); }
-        box.appendChild(p);
-        const pc = document.createElement('div'); pc.id = 'pc' + i; pc.className = 'pc'; pc.style.display = 'none'; box.appendChild(pc);
-        i++;
-      });
-    }
     async function loadParaComments() {
       if (!sb || !currentWorkId) return;
       const wid = currentWorkId, ch = readerIdx;
@@ -2384,12 +2290,6 @@
       if (openPara !== null) document.getElementById('pc' + openPara).style.display = 'none';
       openPara = i; pc.style.display = 'block'; renderParaPanel(i);
     }
-    function renderParaPanel(i) {
-      const pc = document.getElementById('pc' + i); if (!pc) return;
-      const rows = paraData[i] || [];
-      pc.innerHTML = (rows.length ? rows.map((x) => `<div style="border-bottom:1px solid #8884;padding:6px 0">${avatarHtml(paraAv[x.user_id], paraNames[x.user_id], 24)} <strong>${linkName(x.user_id, paraNames[x.user_id] || '؟')}</strong>${vb(x.user_id)} <span style="font-size:.75rem">${stAgo(x.created_at)}</span><p style="margin:2px 0">${escapeHtml(x.text)}</p>${(user && (user.id === x.user_id || ownerUnlocked)) ? `<button class="btn btn-reject" type="button" onclick="delParaComment('${x.id}')">حذف</button>` : ''}</div>`).join('') : '<p>لا تعليقات على هذه الفقرة بعد.</p>')
-        + `<textarea id="pc-text-${i}" maxlength="500" placeholder="علّقي على هذه الفقرة..."></textarea><button class="btn btn-gold" type="button" onclick="postParaComment(${i})">إرسال</button>`;
-    }
     async function postParaComment(i) {
       if (!sb || !user) { showToast('سجّلي الدخول للتعليق'); return switchTab('auth'); }
       const t = document.getElementById('pc-text-' + i).value.trim(); if (!t || !currentWorkId) return;
@@ -2402,24 +2302,6 @@
     async function delParaComment(id) { await sb.from('comments').delete().eq('id', id); loadParaComments(); }
     /* ===== أعمالي + إضافة فصل ===== */
     let acId = null, acCount = 0;
-    async function renderMyWorks() {
-      const b = document.getElementById('my-works-box'); if (!b) return;
-      if (!sb || !user) { b.innerHTML = ''; return; }
-      const { data } = await sb.from('works').select('id,title,status,content,cover').eq('user_id', user.id).order('created_at', { ascending: false });
-      if (!(data || []).length) { b.innerHTML = ''; return; }
-      b.innerHTML = '<div class="card"><h3>أعمالي</h3>' + data.map((w) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #8884">${coverImg({ cover: AV_OK.test(w.cover || '') ? w.cover : '' }, 40, 58)}
-        <div style="flex:1"><strong>${escapeHtml(w.title)}</strong><div style="font-size:.8rem">${parseChapters(w.content).length} فصل • ${w.status === 'approved' ? 'منشور' : 'قيد المراجعة'}</div></div>
-        ${w.status === 'approved' ? `<button class="btn btn-gold" onclick="openAddChapter('${w.id}')">＋ فصل جديد</button> <button class="btn" onclick="startEdit('${w.id}')">تعديل</button>` : ''}</div>`).join('') + '</div>';
-    }
-    async function openAddChapter(id) {
-      if (!sb || !user) return;
-      const { data: w } = await sb.from('works').select('title,content').eq('id', id).eq('user_id', user.id).maybeSingle();
-      if (!w) return showToast('تعذّر فتح العمل');
-      acId = id; acCount = parseChapters(w.content).length;
-      document.getElementById('ac-work').textContent = 'فصل جديد في «' + w.title + '»';
-      document.getElementById('ac-title').value = 'الفصل ' + (acCount + 1); document.getElementById('ac-text').value = '';
-      document.getElementById('chapter-modal').style.display = 'flex';
-    }
     document.getElementById('ac-cancel').addEventListener('click', () => { document.getElementById('chapter-modal').style.display = 'none'; acDraftId = null; });
 
     const USERNAME_RE = /^[\p{L}\p{N}_.\- ]{3,30}$/u;
@@ -2437,15 +2319,8 @@
     function parseTags(v) {
       return [...new Set(String(v || '').split(/[,،\n]/).map((t) => t.replace(/["'`<>\\&#]/g, '').trim()).filter((t) => t.length >= 2 && t.length <= 20))].slice(0, 5);
     }
-    function tagsHtml(w) {
-      return (w.tags || []).map((t) => `<a href="#" class="badge" onclick="event.preventDefault();document.getElementById('lib-q').value='${t}';switchTab('library');renderLibrary()">#${escapeHtml(t)}</a>`).join(' ');
-    }
     /* --- مسودات في الحساب --- */
     const DRF = ['first-title', 'title-input', 'type-input', 'status-input', 'genre-input', 'age-input', 'tags-input', 'note-input', 'content-input'];
-    async function draftList() {
-      if (sb && user) { const { data } = await sb.from('drafts').select('*').eq('user_id', user.id).order('updated_at', { ascending: false }); return (data || []).map((x) => ({ id: x.id, ...x.data })); }
-      return jget(DR_KEY, []);
-    }
     async function saveDraft() {
       const o = {}; DRF.forEach((k) => o[k] = document.getElementById(k).value);
       if (!o['title-input'] && !o['content-input']) return showToast('لا يوجد شيء لحفظه');
@@ -2507,19 +2382,6 @@
       showToast(isTrusted() ? 'تم نشر التعديل مباشرة' : 'أُرسل التعديل للمراجعة وسيظهر بعد موافقة المالكة'); if (isTrusted()) await cloudPull(); closeStoryForm(); switchTab('writer');
     }
     /* --- أعمالي + فصل جديد (مراجعة + جدولة) --- */
-    async function renderMyWorks() {
-      const b = document.getElementById('my-works-box'); if (!b) return;
-      if (!sb || !user) { b.innerHTML = ''; return; }
-      const [w, q] = await Promise.all([
-        sb.from('works').select('id,title,status,content,cover').eq('user_id', user.id).order('created_at', { ascending: false }),
-        sb.from('chapter_queue').select('*').eq('user_id', user.id).in('status', ['pending', 'approved']).order('created_at')]);
-      const data = w.data || []; if (!data.length) { b.innerHTML = ''; return; }
-      const title = {}; data.forEach((x) => title[x.id] = x.title);
-      b.innerHTML = '<div class="card"><h3>أعمالي</h3>' + data.map((x) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #8884">${coverImg({ cover: AV_OK.test(x.cover || '') ? x.cover : '' }, 40, 58)}
-        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div style="font-size:.8rem">${parseChapters(x.content).length} فصل • ${x.status === 'approved' ? 'منشور' : 'قيد المراجعة'}</div></div>
-        ${x.status === 'approved' ? `<button class="btn btn-gold" onclick="openAddChapter('${x.id}')">＋ فصل جديد</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل</button>` : ''}</div>`).join('')
-        + ((q.data || []).length ? '<h4>فصول بانتظار النشر</h4>' + q.data.map((c) => `<p style="font-size:.85rem">⏳ «${escapeHtml(c.title)}» في «${escapeHtml(title[c.work_id] || '')}» — ${c.status === 'pending' ? 'بانتظار موافقة المالكة' : 'موافَق عليه، ' + (c.publish_at ? 'سيُنشر ' + fmt(c.publish_at) : 'يُنشر الآن')}</p>`).join('') : '') + '</div>';
-    }
     document.getElementById('ac-save').addEventListener('click', async () => {
       if (acMode === 'edit') return saveChapterEdit();
       const t = document.getElementById('ac-title').value.trim().replace(/^#+\s*/, '').replace(/\n/g, ' ').slice(0, 120) || 'الفصل ' + (acCount + 1);
@@ -2720,17 +2582,6 @@
     }
     function saveAcDraft() { if (acId && acMode === 'new') jset('athar_acdraft_' + acId, { t: document.getElementById('ac-title').value, b: document.getElementById('ac-text').value }); }
     document.getElementById('ac-title').addEventListener('input', saveAcDraft);
-    async function openAddChapter(id) {
-      if (!sb || !user) return;
-      const { data: w } = await sb.from('works').select('title,content').eq('id', id).eq('user_id', user.id).maybeSingle();
-      if (!w) return showToast('تعذّر فتح العمل');
-      acId = id; acCount = parseChapters(w.content).length;
-      const d = jget('athar_acdraft_' + id, null);
-      document.getElementById('ac-work').textContent = 'فصل جديد في «' + w.title + '»';
-      document.getElementById('ac-title').value = d ? d.t : ''; document.getElementById('ac-text').value = d ? d.b : '';
-      document.getElementById('ac-text').dispatchEvent(new Event('input'));
-      document.getElementById('chapter-modal').style.display = 'flex';
-    }
     document.getElementById('content-input').placeholder = 'اكتب الفصل هنا. كل فقرة في سطر جديد.';
     makeEditor('content-input'); makeEditor('ac-text');
 
@@ -2766,32 +2617,6 @@
       fv.innerHTML = '<div class="sf-bar"><button type="button" class="btn" onclick="closeStoryForm()">→ تراجع</button><strong id="sf-title">قصة جديدة</strong><button type="button" class="btn btn-gold" onclick="document.getElementById(\'writer-form\').requestSubmit()">إرسال للمراجعة</button></div>';
       fv.appendChild(card);
     })();
-    async function renderMyWorks() {
-      const sv = document.getElementById('stories-view'); if (!sv || !sb) return;
-      const old = document.getElementById('my-works-box'); if (old) old.innerHTML = '';
-      if (!formOpen) showStoriesView();
-      if (!user || !profile) { sv.innerHTML = '<div class="card st-empty"><p>سجّلي الدخول لتبدئي الكتابة.</p><button class="btn btn-gold" onclick="switchTab(\'auth\')">تسجيل الدخول</button></div>'; return; }
-      const [w, q] = await Promise.all([
-        sb.from('works').select('id,title,status,content,cover,reads').eq('user_id', user.id).order('created_at', { ascending: false }),
-        sb.from('chapter_queue').select('*').eq('user_id', user.id).in('status', ['pending', 'approved']).order('created_at')]);
-      const data = w.data || [], qBy = {}; (q.data || []).forEach((c) => (qBy[c.work_id] = qBy[c.work_id] || []).push(c));
-      const head = '<div class="st-head"><h2>قصصي</h2><button class="btn btn-gold" onclick="newStory()">＋ اكتب قصة</button></div><div><span class="st-tab">كل القصص</span></div>';
-      if (!data.length) {
-        sv.innerHTML = head + `<div class="card st-empty"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="color:var(--silver-muted)"><path d="M5 4v16"/><path d="M10 4v16"/><path d="M15 5.5l4 14.5"/></svg>
-          <p>مرحبًا، ${escapeHtml(profile.username)}! لم تقومي بكتابة أي قصة بعد.</p><button class="btn btn-gold" onclick="newStory()">＋ اكتب قصة</button></div>`;
-        return;
-      }
-      sv.innerHTML = head + data.map((x) => {
-        const chs = parseChapters(x.content), ok = x.status === 'approved';
-        return `<div class="card story-card"><div style="display:flex;gap:12px">${coverImg({ cover: AV_OK.test(x.cover || '') ? x.cover : '' }, 70, 100)}
-          <div style="flex:1"><h3>${escapeHtml(x.title)}</h3>
-          <div class="st-meta">${chs.length} فصل • ${ok ? 'منشورة' : 'قيد المراجعة'} • 👁 ${x.reads || 0} • ♥ ${likeCount(x.id)}</div>
-          ${ok ? `<button class="btn" onclick="openApprovedWork('${x.id}')">قراءة</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل القصة</button>` : ''}</div></div>
-          <div style="margin-top:10px">${chs.map((c, k) => `<div class="story-ch">${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</div>`).join('')}
-          ${(qBy[x.id] || []).map((c) => `<div class="story-ch" style="opacity:.75">⏳ ${escapeHtml(c.title)} — ${c.status === 'pending' ? 'بانتظار موافقة المالكة' : (c.publish_at ? 'سيُنشر ' + fmt(c.publish_at) : 'يُنشر الآن')}</div>`).join('')}
-          ${ok ? `<button class="story-add" onclick="openAddChapter('${x.id}')">＋ إضافة فصل جديد</button>` : '<p style="font-size:.85rem">تستطيعين إضافة فصول بعد اعتماد القصة.</p>'}</div></div>`;
-      }).join('');
-    }
 
     /* ===== مسودات الفصول (في الحساب) ===== */
     let acDraftId = null;
@@ -2823,36 +2648,6 @@
       showToast('تم حفظ مسودة الفصل في حسابك'); renderMyWorks();
     });
     async function delChapterDraft(did) { await sb.from('drafts').delete().eq('id', did); renderMyWorks(); }
-    async function renderMyWorks() {
-      const sv = document.getElementById('stories-view'); if (!sv || !sb) return;
-      const old = document.getElementById('my-works-box'); if (old) old.innerHTML = '';
-      if (!formOpen) showStoriesView();
-      if (!user || !profile) { sv.innerHTML = '<div class="card st-empty"><p>سجّلي الدخول لتبدئي الكتابة.</p><button class="btn btn-gold" onclick="switchTab(\'auth\')">تسجيل الدخول</button></div>'; return; }
-      const [w, q, dr] = await Promise.all([
-        sb.from('works').select('id,title,status,content,cover,reads').eq('user_id', user.id).order('created_at', { ascending: false }),
-        sb.from('chapter_queue').select('*').eq('user_id', user.id).in('status', ['pending', 'approved']).order('created_at'),
-        sb.from('drafts').select('*').eq('user_id', user.id).order('updated_at', { ascending: false })]);
-      const data = w.data || [], qBy = {}, dBy = {};
-      (q.data || []).forEach((c) => (qBy[c.work_id] = qBy[c.work_id] || []).push(c));
-      (dr.data || []).filter((d) => d.data && d.data.kind === 'chapter').forEach((d) => (dBy[d.data.work_id] = dBy[d.data.work_id] || []).push(d));
-      const head = '<div class="st-head"><h2>قصصي</h2><button class="btn btn-gold" onclick="newStory()">＋ اكتب قصة</button></div><div><span class="st-tab">كل القصص</span></div>';
-      if (!data.length) {
-        sv.innerHTML = head + `<div class="card st-empty"><svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="color:var(--silver-muted)"><path d="M5 4v16"/><path d="M10 4v16"/><path d="M15 5.5l4 14.5"/></svg>
-          <p>مرحبًا، ${escapeHtml(profile.username)}! لم تقومي بكتابة أي قصة بعد.</p><button class="btn btn-gold" onclick="newStory()">＋ اكتب قصة</button></div>`;
-        return;
-      }
-      sv.innerHTML = head + data.map((x) => {
-        const chs = parseChapters(x.content), ok = x.status === 'approved';
-        return `<div class="card story-card"><div style="display:flex;gap:12px">${coverImg({ cover: AV_OK.test(x.cover || '') ? x.cover : '' }, 70, 100)}
-          <div style="flex:1"><h3>${escapeHtml(x.title)}</h3>
-          <div class="st-meta">${chs.length} فصل • ${ok ? 'منشورة' : 'قيد المراجعة'} • 👁 ${x.reads || 0} • ♥ ${likeCount(x.id)}</div>
-          ${ok ? `<button class="btn" onclick="openApprovedWork('${x.id}')">قراءة</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل القصة</button>` : ''}</div></div>
-          <div style="margin-top:10px">${chs.map((c, k) => `<div class="story-ch">${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</div>`).join('')}
-          ${(qBy[x.id] || []).map((c) => `<div class="story-ch" style="opacity:.75">⏳ ${escapeHtml(c.title)} — ${c.status === 'pending' ? 'بانتظار موافقة المالكة' : (c.publish_at ? 'سيُنشر ' + fmt(c.publish_at) : 'يُنشر الآن')}</div>`).join('')}
-          ${(dBy[x.id] || []).map((d) => `<div class="story-ch" style="opacity:.85">📝 مسودة: ${escapeHtml(d.data.title || 'فصل دون عنوان')} <button class="btn" onclick="openAddChapter('${x.id}','${d.id}')">متابعة</button> <button class="btn btn-reject" onclick="delChapterDraft('${d.id}')">حذف</button></div>`).join('')}
-          ${ok ? `<button class="story-add" onclick="openAddChapter('${x.id}')">＋ إضافة فصل جديد</button>` : '<p style="font-size:.85rem">تستطيعين إضافة فصول بعد اعتماد القصة.</p>'}</div></div>`;
-      }).join('');
-    }
 
     /* ===== الإشعارات القابلة للفتح ===== */
     function renderNotes() {
@@ -3046,10 +2841,6 @@
       box.innerHTML = (data || []).length ? '<h3>رسائل التواصل</h3>' + data.map((x) => `<div class="card"><p><strong>${escapeHtml(x.kind)}</strong> — ${x.user_id ? linkName(x.user_id, nm[x.user_id] || '؟') : 'زائر'}${x.contact ? ' • ' + escapeHtml(x.contact) : ''}</p>
         <p style="white-space:pre-wrap">${escapeHtml(x.message)}</p><p class="st-meta">${fmt(x.created_at)}</p>
         ${x.user_id ? `<button class="btn" onclick="replyTicket(${jsArg(x.user_id)})">رد برسالة</button> ` : ''}<button class="btn btn-gold" onclick="ticketDone(${jsArg(x.id)})">تم</button> <button class="btn btn-reject" onclick="ticketDel(${jsArg(x.id)})">حذف</button></div>`).join('') : '';
-    }
-    async function replyTicket(uid) {
-      const { data } = await sb.from('profiles').select('username').eq('id', uid).maybeSingle(); if (!data) return;
-      document.getElementById('msg-to').value = data.username; switchTab('messages'); document.getElementById('msg-text').focus();
     }
     async function ticketDone(id) { await sb.from('support_tickets').update({ status: 'done' }).eq('id', id); loadTickets(); updateReviewBadge(); }
     async function ticketDel(id) { await sb.from('support_tickets').delete().eq('id', id); loadTickets(); updateReviewBadge(); }
@@ -3434,9 +3225,58 @@
       if (user) { const b = await sb.from('blocks').select('blocked_id'); myBlocks = new Set((b.data || []).map((x) => x.blocked_id)); await loadRings(); }
     }
     let openSeq = 0;
+    // نافذة سؤال بتصميم الموقع: ترجع النص أو true، و null عند الإلغاء
+    let askDone = null;
+    function askBox({ title, message = '', value, ok = 'موافق', max }) {
+      if (askDone) askDone(null);
+      const el = (i) => document.getElementById(i), input = el('ask-input'), edit = value !== undefined;
+      el('ask-title').textContent = title; el('ask-msg').textContent = message; el('ask-ok').textContent = ok;
+      input.style.display = edit ? '' : 'none'; input.value = edit ? value : '';
+      if (max) input.maxLength = max; else input.removeAttribute('maxlength');
+      el('ask-modal').style.display = 'flex'; (edit ? input : el('ask-ok')).focus();
+      return new Promise((res) => {
+        askDone = (v) => { askDone = null; el('ask-modal').style.display = 'none'; res(v); };
+        el('ask-ok').onclick = () => askDone(edit ? input.value : true);
+        el('ask-no').onclick = () => askDone(null);
+      });
+    }
+    window.addEventListener('popstate', () => { if (askDone) askDone(null); });
+    async function downloadBackup() {
+      if (!sb || !ownerUnlocked) return showToast('هذا الزر للمالكة فقط');
+      const btn = document.getElementById('backup-btn'); btn.disabled = true;
+      const out = { created_at: new Date().toISOString() };
+      try {
+        for (const [table, cols, order] of [['works', OWN_COLS, ['id']], ['chapter_queue', '*', ['id']], ['work_revisions', '*', ['id']], ['profiles', '*', ['id']], ['comments', '*', ['id']], ['follows', '*', ['follower_id', 'followed_id']], ['reports', '*', ['id']]]) {
+          const rows = [];
+          for (let from = 0; ; ) {
+            let q = sb.from(table).select(cols); order.forEach((o) => q = q.order(o));
+            const { data, error } = await q.range(from, from + 99);
+            if (error) throw new Error(table + ': ' + error.message);
+            if (!data.length) break;
+            rows.push(...data); from += data.length;
+          }
+          out[table] = rows;
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+        a.download = 'athar-backup-' + out.created_at.slice(0, 10) + '.json';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        showToast(`تم تنزيل النسخة: ${out.works.length} عمل`);
+      } catch (e) { showToast('فشلت النسخة: ' + e.message); }
+      btn.disabled = false;
+    }
+    async function ageOk(w) {
+      if (w.ageRating !== '16' || (user && w.userId === user.id)) return true;
+      const key = 'athar_age16_' + w.id;
+      if (sessionStorage.getItem(key)) return true;
+      const yes = await askBox({ title: 'تنبيه +16', message: 'هذا العمل مخصص لمن عمرهم 16 سنة فأكثر. هل عمرك 16 سنة أو أكثر؟', ok: 'نعم، أكمل القراءة' });
+      if (yes) sessionStorage.setItem(key, '1');
+      return !!yes;
+    }
     async function openApprovedWork(id) {
       const seq = ++openSeq, off = offList.find((x) => x.id === id);
       const meta = getPublishedWorks().find((x) => x.id === id) || off; if (!meta) return;
+      if (!(await ageOk(meta)) || seq !== openSeq) return;
       let content = null;
       if (sb && navigator.onLine) { try { content = await fetchContent(id); } catch (e) {} }
       content = content || (off && off.content) || meta.content;
@@ -3521,7 +3361,7 @@
     }
     async function editMsg(id) {
       const m = jget(MSG_KEY, []).find((x) => safeId(x.id) === id); if (!m || !sb || !user) return;
-      const text = (prompt('تعديل الرسالة:', m.text) || '').trim(); if (!text || text === m.text) return;
+      const text = (await askBox({ title: 'تعديل الرسالة', value: m.text, ok: 'حفظ' }) || '').trim(); if (!text || text === m.text) return;
       const { data, error } = await sb.rpc('edit_message', { mid: String(m.id), new_text: text });
       if (error || !data) return showToast('تعذّر تعديل الرسالة');
       openReport = ''; await pullMessages(); renderChats();
@@ -3582,7 +3422,7 @@
     }
     async function editComment(id) {
       const c = cmCache[id]; if (!c || !sb || !user) return;
-      const text = (prompt('تعديل التعليق:', c.text) || '').trim(); if (!text || text === c.text) return;
+      const text = (await askBox({ title: 'تعديل التعليق', value: c.text, ok: 'حفظ', max: 500 }) || '').trim(); if (!text || text === c.text) return;
       const { data, error } = await sb.rpc('edit_comment', { cid: String(c.id), new_text: text });
       if (error || !data) return showToast('تعذّر تعديل التعليق');
       loadComments(); loadParaComments();
