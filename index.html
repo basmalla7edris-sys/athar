@@ -424,6 +424,9 @@
     header .nav-tabs .btn.nav-ic[data-owner], header .nav-tabs .btn.nav-ic[data-moderator] { display: none; }
     body.is-owner header .nav-tabs .btn.nav-ic[data-owner], body.is-owner header .nav-tabs .btn.nav-ic[data-moderator], body.is-moderator header .nav-tabs .btn.nav-ic[data-moderator] { display: inline-flex; }
     .vbadge { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #b794f6; color: #241043; font-size: .65rem; font-weight: 700; margin-inline-start: 4px; vertical-align: middle; }
+    .rolebadge { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; border-radius:50%; font-size:11px; line-height:1; margin-inline-start:4px; vertical-align:middle; }
+    .ownerbadge { background:#d6a83f; color:#342307; }
+    .moderatorbadge { background:#8796a8; color:#17212c; }
     body .home-h { margin: 18px 0 10px; }
     .hrow { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
     .hitem { flex: 0 0 150px; cursor: pointer; text-align: center; }
@@ -1799,8 +1802,10 @@
           const pg = await sb.from('reading_progress').select('*');
           if (pg.data) { const pr = jget(PROG_KEY, {}); pg.data.forEach((x) => pr[x.work_id] = { ch: x.chapter, pct: x.pct / 100, t: +new Date(x.updated_at) }); jset(PROG_KEY, pr); }
         }
-        const tr = await sb.from('profiles').select('id').or('trusted.eq.true,is_admin.eq.true');
-        trustedIds = new Set((tr.data || []).map((x) => x.id));
+        const tr = await sb.from('profiles').select('id,trusted,is_admin,is_moderator').or('trusted.eq.true,is_admin.eq.true,is_moderator.eq.true');
+        trustedIds = new Set((tr.data || []).filter(x => x.trusted || x.is_admin).map(x => x.id));
+        ownerIds = new Set((tr.data || []).filter(x => x.is_admin).map(x => x.id));
+        moderatorIds = new Set((tr.data || []).filter(x => x.is_moderator && !x.is_admin).map(x => x.id));
         await loadLikes();
         renderLibrary(); updatePendingBadge(); updateBadges(); renderOwnerQueue(); refreshReaderLike(); renderHome(); updateReviewBadge();
         if (pendingW && getPublishedWorks().some((x) => x.id === pendingW)) { const wid = pendingW; pendingW = null; const eb = document.getElementById('enter-platform-btn'); if (eb) eb.click(); setTimeout(() => openApprovedWork(wid), 0); }
@@ -2941,8 +2946,9 @@
     }
 
     /* علامة التوثيق: للكتّاب الموثوقين وللمالكة، تظهر للجميع بجانب الاسم */
-    let trustedIds = new Set();
-    const vb = (id) => (id && trustedIds.has(id)) ? '<span class="vbadge" title="حساب موثّق">✓</span>' : '';
+    let trustedIds = new Set(), ownerIds = new Set(), moderatorIds = new Set();
+    // الشارات مستقلة: التوثيق لا يمنح صلاحية إدارية، والأدمن قد يكون موثوقًا أيضًا.
+    const vb = (id) => { if (!id) return ''; return (trustedIds.has(id) ? '<span class="vbadge" title="كاتب موثوق" aria-label="كاتب موثوق">✓</span>' : '') + (ownerIds.has(id) ? '<span class="rolebadge ownerbadge" title="مالكة المنصة" aria-label="مالكة المنصة">♛</span>' : moderatorIds.has(id) ? '<span class="rolebadge moderatorbadge" title="أدمن / إشراف" aria-label="أدمن">◆</span>' : ''); };
 
     /* ===== تواصل معنا ===== */
     function openContact() {
