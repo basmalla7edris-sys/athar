@@ -2793,10 +2793,13 @@
     function parseDecision(text) {
       const m = /^قرار مراجعة من\s+(?:الأدمن\s+)?(.+?):\s*([\s\S]*?)\s*السبب:\s*([\s\S]*)$/.exec(String(text || ''));
       if (!m) return null;
-      const what = m[2], pick = (re) => (re.exec(what) || [])[1];
-      return { admin: m[1], what, reason: m[3], rejected: what.includes('رفض'),
-        work: pick(/(?:العمل|عمل|الرواية|رواية|قصة)\s*«([^»]*)»/) || pick(/«([^»]*)»/) || '',
-        chapter: pick(/(?:الفصل|فصل)\s*«([^»]*)»/) || '' };
+      // صيغتا الدالتين: «العمل «اسم»» للعمل الجديد، و«اسم العمل — اسم الفصل» للفصل أو التعديل
+      const what = m[2], full = (/«([\s\S]*)»/.exec(what) || [])[1] || '';
+      const cut = /العمل\s*«/.test(what) ? -1 : full.lastIndexOf(' — ');
+      const work = cut < 0 ? full : full.slice(0, cut), item = cut < 0 ? '' : full.slice(cut + 3);
+      const revision = !!item && (item === work || item === 'تعديل');
+      return { admin: m[1], reason: m[3], rejected: what.includes('رفض'), full, work,
+        chapter: revision ? 'تعديل على القصة' : item, isNewWork: cut < 0 };
     }
     function closeDecision() { const o = document.getElementById('decision-page'); if (o) o.remove(); }
     async function openDecision(d, at) {
@@ -2811,14 +2814,18 @@
       document.body.appendChild(o);
       let w = null;
       if (sb && d.work) {
-        const r = await sb.from('works').select('author,content').eq('title', d.work).order('created_at', { ascending: false }).limit(1);
+        // سجل المراجعة يحدد العمل برقمه، فلا يختلط عملان بنفس الاسم. وإن تعذّر فبالاسم
+        const log = await sb.from('work_moderation_log').select('work_id').eq('work_title', d.full).eq('moderator_name', d.admin).eq('reason', d.reason).limit(1);
+        const wid = ((log.data || [])[0] || {}).work_id;
+        const q = sb.from('works').select('author,content');
+        const r = await (wid ? q.eq('id', wid) : q.eq('title', d.work).order('created_at', { ascending: false })).limit(1);
         w = (r.data || [])[0];
       }
       const set = (id, v) => { const el = o.querySelector('#' + id); if (el) el.textContent = v; };
       set('dc-author', (w && w.author) || 'غير متاح');
       if (!d.chapter) {
         // قرار على عمل جديد: فصله الأول. غير ذلك لا يُخمَّن الفصل
-        const first = w && !/فصل|تعديل/.test(d.what) && parseChapters(w.content)[0];
+        const first = w && d.isNewWork && parseChapters(w.content)[0];
         set('dc-chapter', (first && first.title) || 'غير محدد');
       }
     }
