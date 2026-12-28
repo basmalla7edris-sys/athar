@@ -949,6 +949,8 @@
                 <select id="status-input"><option value="ongoing">مستمرة</option><option value="done">مكتملة</option></select></div>
                 <label>التصنيف الأدبي</label>
                 <select id="genre-input"><option value="رومانسي">رومانسي</option><option value="دراما">دراما</option><option value="فانتازيا">فانتازيا</option><option value="رعب وغموض">رعب وغموض</option><option value="خيال علمي">خيال علمي</option><option value="تاريخي">تاريخي</option><option value="اجتماعي">اجتماعي</option><option value="شعر وخواطر">شعر وخواطر</option><option value="أخرى">أخرى</option></select>
+                <label>التصنيف الفرعي (اختياري)</label>
+                <select id="genre2-input"></select>
                 <label>الوسوم (افصلي بينها بفاصلة، حتى 5)</label>
                 <input type="text" id="tags-input" placeholder="مثال: غموض، حب، مصر" />
                 <label>التصنيف العمري</label>
@@ -1538,7 +1540,7 @@
       const author = (sb && profile) ? profile.username : document.getElementById('author-input').value.trim();
       const title = document.getElementById('title-input').value.trim();
       const workType = document.getElementById('type-input').value;
-      const genre = document.getElementById('genre-input').value.trim() || 'أدب';
+      const genre = genreValue() || 'أدب';
       const passcode = document.getElementById('passcode-input').value.trim() || randomCode();
       const note = document.getElementById('note-input').value.trim();
       const ft = (document.getElementById('first-title').value || '').trim().replace(/^#+\s*/, '');
@@ -2205,7 +2207,7 @@
     let libSort = 'new', pendingCover = '', editingId = null;
     function fillGenres() {
       const sel = document.getElementById('lib-genre'), cur = sel.value;
-      const all = [...new Set([...GENRES, ...getPublishedWorks().map((w) => w.genre).filter(Boolean)])];
+      const all = [...new Set([...GENRES, ...getPublishedWorks().flatMap(genresOf)])];
       sel.innerHTML = '<option value="">كل التصنيفات</option>' + all.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
       sel.value = cur;
     }
@@ -2214,7 +2216,7 @@
       const all = getPublishedWorks(), q = document.getElementById('lib-q').value.trim(), g = document.getElementById('lib-genre').value, so = document.getElementById('lib-sort').value;
       let l = all.slice();
       if (q) l = l.filter((w) => (w.title + ' ' + w.author + ' ' + (w.genre || '') + ' ' + (w.tags || []).join(' ')).includes(q));
-      if (g) l = l.filter((w) => w.genre === g);
+      if (g) l = l.filter((w) => genresOf(w).includes(g));
       if (so === 'off') l = l.filter((w) => offIds.has(w.id));
       if (so === 'done') l = l.filter((w) => isNovel(w) && w.completed);
       if (so === 'ongoing') l = l.filter((w) => isNovel(w) && !w.completed);
@@ -2222,8 +2224,9 @@
       if (so === 'reads') l.sort((a, b) => (b.reads || 0) - (a.reads || 0));
       else if (so === 'likes') l.sort((a, b) => likeCount(b.id) - likeCount(a.id));
       else if (so === 'rec') {
-        const fav = {}; [...myLikes, ...jget(LIB_KEY, [])].forEach((id) => { const w = all.find((x) => x.id === id); if (w && w.genre) fav[w.genre] = (fav[w.genre] || 0) + 1; });
-        const sc = (w) => (fav[w.genre] || 0) * 10 + likeCount(w.id) * 2 + (w.reads || 0) * 0.1;
+        const fav = {}; [...myLikes, ...jget(LIB_KEY, [])].forEach((id) => { const w = all.find((x) => x.id === id); genresOf(w).forEach((g) => fav[g] = (fav[g] || 0) + 1); });
+        const favOf = (w) => Math.max(0, ...genresOf(w).map((g) => fav[g] || 0));
+        const sc = (w) => favOf(w) * 10 + likeCount(w.id) * 2 + (w.reads || 0) * 0.1;
         l.sort((a, b) => sc(b) - sc(a));
       } else l.sort((a, b) => t(b) - t(a));
       return l;
@@ -2243,8 +2246,20 @@
     });
     document.getElementById('writer-form').addEventListener('reset', () => { pendingCover = ''; setTimeout(showCoverPreview, 0); });
     /* المسودات (على هذا الجهاز) */
-    const DR_KEY = 'athar_drafts_v1', DR_F = ['title-input', 'type-input', 'genre-input', 'age-input', 'note-input', 'content-input'];
-    function setSel(id, v) { const s = document.getElementById(id); if (![...s.options].some((o) => o.value === v)) s.add(new Option(v, v)); s.value = v; }
+    const DR_KEY = 'athar_drafts_v1', DR_F = ['title-input', 'type-input', 'genre-input', 'genre2-input', 'age-input', 'note-input', 'content-input'];
+    function setSel(id, v) { const s = document.getElementById(id); if (![...s.options].some((o) => o.value === v)) s.add(new Option(v, v)); s.value = v; if (id === 'genre-input') syncSubGenre(); }
+    const genresOf = (w) => String((w && w.genre) || '').split('، ').filter(Boolean);
+    const genreValue = () => [document.getElementById('genre-input').value, document.getElementById('genre2-input').value].filter(Boolean).join('، ');
+    function syncSubGenre() {
+      const a = document.getElementById('genre-input'), b = document.getElementById('genre2-input'), cur = b.value;
+      b.innerHTML = '';
+      b.add(new Option('بدون', ''));
+      [...a.options].filter((o) => o.value !== a.value).forEach((o) => b.add(new Option(o.text, o.value)));
+      b.value = [...b.options].some((o) => o.value === cur) ? cur : '';
+    }
+    document.getElementById('genre-input').addEventListener('change', syncSubGenre);
+    document.getElementById('writer-form').addEventListener('reset', () => setTimeout(syncSubGenre));
+    syncSubGenre();
     renderDrafts();
     /* تعديل عمل منشور */
     /* إحصائيات الكاتب */
@@ -2389,7 +2404,7 @@
       return [...new Set(String(v || '').split(/[,،\n]/).map((t) => t.replace(/["'`<>\\&#]/g, '').trim()).filter((t) => t.length >= 2 && t.length <= 20))].slice(0, 5);
     }
     /* --- مسودات في الحساب --- */
-    const DRF = ['first-title', 'title-input', 'type-input', 'status-input', 'genre-input', 'age-input', 'tags-input', 'note-input', 'content-input'];
+    const DRF = ['first-title', 'title-input', 'type-input', 'status-input', 'genre-input', 'genre2-input', 'age-input', 'tags-input', 'note-input', 'content-input'];
     async function saveDraft() {
       const o = {}; DRF.forEach((k) => o[k] = document.getElementById(k).value);
       if (!o['title-input'] && !o['content-input']) return showToast('لا يوجد شيء لحفظه');
@@ -2455,7 +2470,7 @@
       if (!m) return showToast('تعذّر فتح العمل');
       const w = await withPending(id, m);
       const f = (i) => document.getElementById(i);
-      f('title-input').value = w.title; setSel('genre-input', w.genre || 'أخرى'); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
+      f('title-input').value = w.title; setSel('genre-input', genresOf(w)[0] || 'أخرى'); setSel('genre2-input', genresOf(w)[1] || ''); f('age-input').value = (w.age_rating === 'all' || !w.age_rating) ? 'all' : '16';
       f('tags-input').value = (w.tags || []).join('، '); f('note-input').value = w.note || ''; f('content-input').value = w.content;
       setSel('type-input', w.work_type || 'رواية'); f('status-input').value = w.completed ? 'done' : 'ongoing'; syncStatusField();
       editingId = id; setEditUI(true); document.getElementById('sf-title').textContent = w.title; document.getElementById('edit-chapters').innerHTML = '<p class="st-meta">جارٍ التحميل...</p>'; openStoryForm(); switchTab('writer'); renderEditChapters(id, w.content);
@@ -2464,7 +2479,7 @@
       const f = (i) => document.getElementById(i);
       const base = await loadForEdit(editingId);
       if (!base) return showToast('تعذّر فتح العمل');
-      const row = { id: 'v' + Date.now(), work_id: editingId, user_id: user.id, title: f('title-input').value.trim(), genre: f('genre-input').value, age_rating: f('age-input').value, note: f('note-input').value.trim(), tags: parseTags(f('tags-input').value), cover: pendingCover || base.cover || null, content: base.content };
+      const row = { id: 'v' + Date.now(), work_id: editingId, user_id: user.id, title: f('title-input').value.trim(), genre: genreValue(), age_rating: f('age-input').value, note: f('note-input').value.trim(), tags: parseTags(f('tags-input').value), cover: pendingCover || base.cover || null, content: base.content };
       if (!row.title || !row.content) return;
       await sb.from('work_revisions').delete().eq('work_id', editingId).eq('user_id', user.id).eq('status', 'pending');
       const { error } = await sb.from('work_revisions').insert(row);
@@ -3037,8 +3052,9 @@
       row(top, 'الأعلى تقييمًا ومشاهدة', all.slice().sort((a, b) => score(b) - score(a)));
       // تصنيفات ما يقرؤه (ثم المكتبة والإعجابات): غير المقروء أولًا
       const pr = jget(PROG_KEY, {}), fav = {};
-      [...Object.keys(pr), ...jget(LIB_KEY, []), ...myLikes].forEach((id) => { const w = all.find((x) => x.id === id); if (w && w.genre) fav[w.genre] = (fav[w.genre] || 0) + 1; });
-      const same = all.filter((w) => fav[w.genre]).sort((a, b) => (pr[a.id] ? 1 : 0) - (pr[b.id] ? 1 : 0) || fav[b.genre] - fav[a.genre] || score(b) - score(a));
+      [...Object.keys(pr), ...jget(LIB_KEY, []), ...myLikes].forEach((id) => { const w = all.find((x) => x.id === id); genresOf(w).forEach((g) => fav[g] = (fav[g] || 0) + 1); });
+      const favOf = (w) => Math.max(0, ...genresOf(w).map((g) => fav[g] || 0));
+      const same = all.filter(favOf).sort((a, b) => (pr[a.id] ? 1 : 0) - (pr[b.id] ? 1 : 0) || favOf(b) - favOf(a) || score(b) - score(a));
       row(gn, 'من التصنيف الذي تقرؤه', same);
       if (!same.length) gn.innerHTML = '<h2 class="home-h">من التصنيف الذي تقرؤه</h2><p class="st-meta">ابدأ قراءة رواية، وستظهر هنا روايات من نفس تصنيفها.</p>';
     }
