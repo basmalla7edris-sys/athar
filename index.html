@@ -3223,6 +3223,14 @@ async function reviewPost(id, ok) {
         sb.from('follows').select('followed_id').eq('follower_id', viewing),
         sb.from('works').select(OWN_COLS).eq('user_id', viewing).eq('status', 'approved').order('created_at', { ascending: false })]);
       const followers = (a.data || []).map((x) => x.follower_id), following = (b.data || []).map((x) => x.followed_id), works = (w.data || []).filter((x) => okId(x.id));
+      // ترتيب القصص: المستمرة أولًا حسب آخر فصل منشور، والمكتملة في الأسفل
+      const lastCh = {};
+      if (works.length) {
+        const cd = await sb.from('chapter_dates').select('work_id,published_at').in('work_id', works.map((x) => x.id)).order('published_at', { ascending: false });
+        (cd.data || []).forEach((d) => { if (!lastCh[d.work_id]) lastCh[d.work_id] = d.published_at; });
+      }
+      const lastAt = (x) => +new Date(lastCh[x.id] || x.updated_at || x.created_at || 0);
+      works.sort((x, y) => (!!x.completed - !!y.completed) || lastAt(y) - lastAt(x));
       const info = {}, ids = [...new Set([...followers, ...following])];
       if (ids.length) { const r = await sb.from('profiles').select('id,username,avatar').in('id', ids); (r.data || []).forEach((x) => info[x.id] = x); }
       const mine = !!(user && user.id === viewing), isF = !!(user && followers.includes(user.id)), name = escapeHtml(p.username);
