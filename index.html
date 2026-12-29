@@ -556,6 +556,9 @@
     .wa-stq > div { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 6px 8px 6px 0; }
     .wa-stq span { max-width: 48vw; } .wa-stq svg { width: 15px; height: 15px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
     .wa-stq img { width: 62px; height: 62px; flex: none; object-fit: cover; }
+    #chat-body .wa-msg.loved { margin-bottom: 16px; }
+    #chat-body .wa-msg { touch-action: manipulation; }
+    .wa-heart { position: absolute; bottom: -16px; inset-inline-end: 12px; border: 2px solid #0b141a; border-radius: 999px; background: #202c33; color: #e9edef; font-size: .85rem; line-height: 1; padding: 4px 7px; cursor: pointer; z-index: 1; }
     /* تثبيت الألوان على كل الأجهزة: نخبر المتصفح بنوع كل وضع حتى لا يعدّله */
     :root { color-scheme: dark; }
     :root.light-mode { color-scheme: only light; }
@@ -3585,20 +3588,23 @@
       }
       const list = all.filter((m) => other(m) === curChat).reverse();
       await loadThumbs(list);
+      await loadHearts(list);
       const body = document.getElementById('chat-body');
       if (!body || box.dataset.chat !== curChat) return;
       let day = '';
       const html = list.map((m) => { const me = m.fromId === user.id, id = safeId(m.id), p = splitMsg(m.text), img = chatImg(p.body);
         const link = (fn, t) => `<a href="#" class="st-meta" onclick="event.preventDefault();event.stopPropagation();${fn}">${t}</a>`;
-        const actions = link(`setReply('${id}')`, 'رد') + (me ? (img ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ'));
+        const actions = link(`toggleHeart('${id}')`, '❤️') + link(`setReply('${id}')`, 'رد') + (me ? (img ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ'));
         const label = dayLabel(m.at), sep = label !== day ? `<div class="wa-day">${day = label}</div>` : '';
         let quote = p.status ? statusQuote(p.status, me) : '';
         if (p.reply) { const o = list.find((x) => safeId(x.id) === p.reply);
           quote = `<div class="wa-quote${o && o.fromId === user.id ? ' mine' : ''}" data-q="${p.reply}"><b>${o ? (o.fromId === user.id ? 'You' : escapeHtml(chatName)) : ''}</b><span dir="auto">${o ? escapeHtml(msgPreview(o.text)) : 'رسالة محذوفة'}</span></div>`; }
         const time = new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
-        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}">${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
+        const who = hearts[id] || [], heart = who.length ? `<button type="button" class="wa-heart" aria-label="تفاعل بالقلب" onclick="event.stopPropagation();toggleHeart('${id}')">❤️${who.length > 1 ? ' ' + who.length : ''}</button>` : '';
+        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${heart}${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
       if (body.dataset.html !== html) { body.dataset.html = html; body.innerHTML = html; }
       bindSwipe(body); drawReply();
+      body.ondblclick = (e) => { const a = e.target.closest('[data-m]'); if (a && !e.target.closest('a,button,[data-st],[data-q]')) toggleHeart(a.dataset.m); };
       body.onclick = (e) => {
         const sq = e.target.closest('[data-st]');
         if (sq) { openStatusQuote(sq.dataset.st); return; }
@@ -3624,6 +3630,24 @@
       if (m) return out(m[4], { status: { id: m[1], quote: m[2], thumb: m[3] || '' } });
       m = /^↩️ رد على حالة: «([\s\S]*?)»\n([\s\S]*)$/.exec(s);   // الردود القديمة
       return m ? out(m[2], { status: { id: '', quote: m[1] } }) : out(s, {});
+    }
+    let hearts = {}, heartBusy = false;
+    async function loadHearts(list) {
+      const ids = list.slice(-200).map((m) => m.id); if (!ids.length) return;
+      const { data, error } = await sb.from('message_reactions').select('message_id,user_id').in('message_id', ids);
+      if (error) return console.warn('message_reactions', error.message);
+      hearts = {}; (data || []).forEach((r) => (hearts[safeId(r.message_id)] = hearts[safeId(r.message_id)] || []).push(r.user_id));
+    }
+    async function toggleHeart(id) {
+      const m = jget(MSG_KEY, []).find((x) => safeId(x.id) === id); if (!m || !sb || !user || heartBusy) return;
+      heartBusy = true;
+      const on = (hearts[id] || []).includes(user.id);
+      const { error } = on ? await sb.from('message_reactions').delete().eq('message_id', m.id).eq('user_id', user.id)
+        : await sb.from('message_reactions').insert({ message_id: m.id, user_id: user.id });
+      heartBusy = false;
+      if (error) return showToast('تعذّر التفاعل: ' + error.message);
+      if (!on && m.fromId !== user.id) notify('', `${profile.username} تفاعل ❤️ مع رسالتك`, m.fromId, 'tab:messages');
+      openReport = ''; await renderChats();
     }
     const stThumbs = {};
     async function loadThumbs(list) {
