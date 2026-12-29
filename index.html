@@ -1649,7 +1649,7 @@
 
     document.getElementById('owner-auth-btn').addEventListener('click', () => {
       if (ownerUnlocked) {
-        if (sb) sb.auth.signOut();
+        if (sb) sb.auth.signOut({ scope: 'local' });
         ownerUnlocked = false;
         renderOwnerQueue();
         showToast('تم قفل لوحة مراجعة مالكة التطبيق');
@@ -1842,7 +1842,15 @@
     const SB_URL = 'https://igeacejspfomvoricjmu.supabase.co';
     const SB_KEY = 'sb_publishable_qkSQRfMfZhBG4ZUf6m0vPg_95PfiMay';
     const AUTH_HASH = location.hash;
-    const sb = (window.supabase && SB_URL.startsWith('https://')) ? supabase.createClient(SB_URL, SB_KEY) : null;
+    const sb = (window.supabase && SB_URL.startsWith('https://')) ? supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storage: {
+      getItem: (k) => localStorage.getItem(k),
+      removeItem: (k) => localStorage.removeItem(k),
+      // لو ذاكرة المتصفح اتملت: نمسح النسخ المؤقتة للأعمال ونحفظ الجلسة
+      setItem: (k, v) => {
+        try { localStorage.setItem(k, v); }
+        catch (e) { [PUBLISHED_KEY, PENDING_KEY].forEach((c) => localStorage.removeItem(c)); localStorage.setItem(k, v); }
+      }
+    } } }) : null;
     if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') setTimeout(() => { document.getElementById('reset-modal').style.display = 'flex'; }, 0); });
     const randomCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
     const sha = async (t) => 'h:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -1871,7 +1879,7 @@
         await pullPublished();
         if (canModerate()) {
           const pen = await sb.from('works').select(OWN_COLS).eq('status', 'pending').order('created_at', { ascending: false });
-          if (pen.data) localStorage.setItem(PENDING_KEY, JSON.stringify(pen.data.map(toWork)));
+          if (pen.data) { try { localStorage.setItem(PENDING_KEY, JSON.stringify(pen.data.map(toWork))); } catch (e) { console.warn('storage full'); } }
         }
         if (user && profile) {
           await pullMessages();
