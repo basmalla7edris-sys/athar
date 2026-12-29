@@ -1779,7 +1779,7 @@ async function reviewPost(id, ok) {
       if (tabName === 'reports') loadReports();
       if (tabName === 'keys') loadKeys();
       if (tabName === 'profile') { if (!viewing && !searchMode && typeof user !== 'undefined' && user) viewing = user.id; renderProfile(); }
-      if (tabName === 'messages') { renderMessages(); loadFollowing(); }
+      if (tabName === 'messages') { renderMessages(); loadFollowing(); updateBadges(); }
       if (tabName === 'notes') renderNotes();
     }
 
@@ -1968,11 +1968,21 @@ async function reviewPost(id, ok) {
       l.unshift({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 8), to, text, link: link || '', read: false, at: new Date().toISOString() });
       jset(NOTE_KEY, l); updateBadges();
     }
-    const myNotes = () => jget(NOTE_KEY, []).filter((n) => n.to === myName() || (canModerate() && n.to === OWNER_NAME));
+    const allNotes = () => jget(NOTE_KEY, []).filter((n) => n.to === myName() || (canModerate() && n.to === OWNER_NAME));
+    // إشعارات الشات تظهر على أيقونة الرسائل فقط، مش في صفحة الإشعارات
+    const myNotes = () => allNotes().filter((n) => n.link !== 'tab:messages');
+    function readChatNotes() {
+      const ids = allNotes().filter((n) => n.link === 'tab:messages' && !n.read).map((n) => n.id);
+      if (!ids.length) return;
+      jset(NOTE_KEY, jget(NOTE_KEY, []).map((n) => ids.includes(n.id) ? { ...n, read: true } : n));
+      cloudMarkRead(ids);
+    }
     function updateBadges() {
       document.getElementById('lib-count').textContent = jget(LIB_KEY, []).length;
       const nUnread = myNotes().filter((n) => !n.read).length, nc = document.getElementById('note-count');
       nc.textContent = nUnread > 99 ? '99+' : nUnread; nc.classList.toggle('zero', nUnread === 0);
+      if (document.getElementById('tab-messages').classList.contains('active') && !document.hidden) readChatNotes();
+      try { msgBadge(); } catch (e) { /* قبل تحميل الحساب */ }
     }
     const fmt = (d) => new Date(d).toLocaleString('ar-EG');
     function renderMessages() {
@@ -3820,7 +3830,8 @@ async function reviewPost(id, ok) {
       const btn = document.querySelector('.nav-tabs [data-tab="messages"]');
       let b = btn.querySelector('.nav-badge');
       if (!b) { b = document.createElement('span'); b.className = 'nav-badge zero'; btn.appendChild(b); }
-      const n = user ? jget(MSG_KEY, []).filter((m) => m.toId === user.id && !m.read).length : 0;
+      // رسائل غير مقروءة + تفاعلات جديدة على رسائلك
+      const n = user ? jget(MSG_KEY, []).filter((m) => m.toId === user.id && !m.read).length + allNotes().filter((x) => x.link === 'tab:messages' && !x.read && x.text.includes(' تفاعل ')).length : 0;
       b.textContent = n > 99 ? '99+' : n; b.classList.toggle('zero', !n);
     }
     function openChat(id, name) { curChat = id; if (name) chatName = name; switchTab('messages'); renderChats(); }
