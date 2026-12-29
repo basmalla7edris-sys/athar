@@ -4147,6 +4147,14 @@
 .fb-btn{background:none;border:0;color:var(--text-sub);cursor:pointer;font:inherit;padding:6px 10px}
 .fb-btn.on{color:#3b82f6}
 .fb-link{color:#3b82f6}
+.fb-com{display:flex;gap:10px;margin:12px 0}
+.fb-com small{color:var(--text-sub)}
+.fb-replies{margin-inline-start:52px}
+.fb-replies summary{cursor:pointer;color:var(--text-sub)}
+.rx{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.rx-pick{display:inline-flex;gap:4px;padding:4px 8px;border-radius:24px;background:var(--bg-card);border:1px solid var(--border-ornate)}
+.rx-pick button{background:none;border:0;font-size:1.6rem;cursor:pointer}
+.fb-sum{margin-inline-start:6px;color:var(--text-sub)}
 .fb-menu{margin-inline-start:auto}.fb-menu summary{list-style:none;cursor:pointer;padding:4px 10px}
 </style>
 <script>
@@ -4210,22 +4218,37 @@ async function loadPosts() {
   const ids = r.data.map((x) => x.id);
   const [l, c] = ids.length ? await Promise.all([sb.from('post_likes').select('*').in('post_id', ids), sb.from('post_comments').select('*').in('post_id', ids).order('created_at')]) : [{}, {}];
   const likesList = l.data || [], coms = c.data || [];
+  const cr = coms.length ? await sb.from('post_comment_reactions').select('*').in('comment_id', coms.map((a) => a.id)) : {};
+  const reacts = cr.data || [];
   const who = await postPeople([...r.data, ...coms].map((x) => x.user_id));
   const f = user ? await sb.from('follows').select('followed_id').eq('follower_id', user.id) : {};
   const followed = new Set((f.data || []).map((a) => a.followed_id));
   const mayDel = (x) => user && (x.user_id === user.id || canModerate());
   box.innerHTML = r.data.map((x) => {
-    const mine = !!user && likesList.some((a) => a.post_id === x.id && a.user_id === user.id);
+    const pl = likesList.filter((a) => a.post_id === x.id);
+    const one = (a) => {
+      const u = who[a.user_id] || {}, rs = reacts.filter((r) => r.comment_id === a.id);
+      const fl = user && a.user_id !== user.id && !followed.has(a.user_id) ? ` · <button class="fb-btn fb-link" onclick="followFromPost(${jsArg(a.user_id)})">متابعة</button>` : '';
+      postCache['c' + a.id] = a;
+      return `<div class="fb-com" id="com-${a.id}">${avatarImg(u)}<div style="flex:1;min-width:0">
+        <strong>${escapeHtml(u.username || 'عضو')}</strong>${vb(a.user_id)} <small>· ${ago(a.created_at)}</small>${fl}
+        <div class="fb-text">${escapeHtml(a.body)}</div>
+        <div>${rxBtn('c', a.id, rs)}<button class="fb-btn" onclick="replyToPost(${jsArg(x.id)},${jsArg(a.parent_id || a.id)},${jsArg(u.username || '')})">رد</button><button class="fb-btn" onclick="shareComment(${jsArg(a.id)})">مشاركة</button>
+        ${user && a.user_id === user.id ? `<button class="fb-btn" onclick="editCom(${jsArg(a.id)})">تعديل</button>` : ''}${mayDel(a) ? `<button class="fb-btn" onclick="delPost('post_comments',${jsArg(a.id)})">حذف</button>` : ''}${rxSum(rs)}</div></div></div>`;
+    };
     const pc = coms.filter((a) => a.post_id === x.id);
     const follow = user && x.user_id !== user.id && !followed.has(x.user_id) ? ` · <button class="fb-btn fb-link" onclick="followFromPost(${jsArg(x.user_id)})">متابعة</button>` : '';
     const menu = mayDel(x) ? `<details class="fb-menu"><summary aria-label="خيارات">•••</summary>${user && x.user_id === user.id ? `<button class="btn" onclick="editPost(${jsArg(x.id)})">تعديل</button>` : ''}<button class="btn btn-reject" onclick="delPost('posts',${jsArg(x.id)})">حذف</button></details>` : '';
     postCache[x.id] = x;
     return `<article class="fb-post" id="post-${x.id}">${postHead(x, who[x.user_id], follow, menu)}${postBody(x)}
       <div class="fb-pad">
-      <button class="fb-btn${mine ? ' on' : ''}" aria-pressed="${mine}" aria-label="إعجاب" onclick="likePost(${jsArg(x.id)},${mine})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c2 0 3 1.5 2.5 3.5L13 10h5.5c1.2 0 2 1 1.7 2.2l-1.6 6.3c-.3 1-1 1.5-2 1.5H7"/></svg> ${shortNum(likesList.filter((a) => a.post_id === x.id).length)}</button>
+      ${rxBtn('p', x.id, pl)}${rxSum(pl)}
       <button class="fb-btn" aria-label="التعليقات" onclick="toggleComments(${jsArg(x.id)})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-5 0-9 3.1-9 7 0 2 1 3.7 2.7 5L5 20l4.3-2.2c.9.2 1.8.2 2.7.2 5 0 9-3.1 9-7s-4-7-9-7z"/></svg> ${shortNum(pc.length)}</button>
       <div id="pcb-${x.id}" ${openComments.has(x.id) ? '' : 'hidden'}>
-      ${pc.map((a) => `<p><strong>${escapeHtml((who[a.user_id] || {}).username || 'عضو')}:</strong> ${escapeHtml(a.body)} ${mayDel(a) ? `<button class="fb-btn" onclick="delPost('post_comments',${jsArg(a.id)})">حذف</button>` : ''}</p>`).join('')}
+      ${pc.filter((a) => !a.parent_id).map((a) => {
+        const kids = pc.filter((k) => k.parent_id === a.id);
+        return one(a) + (kids.length ? `<details class="fb-replies" data-r="${a.id}" ${openReplies.has(a.id) ? 'open' : ''} ontoggle="this.open?openReplies.add(this.dataset.r):openReplies.delete(this.dataset.r)"><summary>عرض الردود (${kids.length})</summary>${kids.map(one).join('')}</details>` : '');
+      }).join('')}
       <input id="pc-${x.id}" maxlength="1000" placeholder="اكتبي تعليق..."> <button class="btn" onclick="commentPost(${jsArg(x.id)})">إرسال</button></div></div></article>`;
   }).join('') || '<div class="card">لسه مفيش بوستات</div>';
 }
@@ -4257,15 +4280,74 @@ async function saveEdit(id, btn) {
   } catch (e) { showToast('تعذّر قراءة الصورة'); }
   finally { btn.disabled = false; }
 }
-async function likePost(id, mine) {
+const REACTS = { '👍': 'أعجبني', '❤️': 'أحببته', '😂': 'هاها' }, openReplies = new Set();
+const rxBtn = (kind, id, list) => {
+  const m = (user && list.find((r) => r.user_id === user.id) || {}).emoji || '';
+  return `<button class="fb-btn rx${m ? ' on' : ''}" data-kind="${kind}" data-id="${id}" data-mine="${m}" title="اضغطي مطولًا لاختيار ريأكت">${m ? m + ' ' + REACTS[m] : '👍 أعجبني'}</button>`;
+};
+const rxSum = (list) => list.length ? `<span class="fb-sum">${[...new Set(list.map((r) => r.emoji))].join('')} ${shortNum(list.length)}</span>` : '';
+const ago = (d) => {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(d)) / 60000));
+  return m < 1 ? 'الآن' : m < 60 ? m + ' د' : m < 1440 ? Math.floor(m / 60) + ' س' : Math.floor(m / 1440) + ' ي';
+};
+async function postReact(kind, id, emoji, mine) {
   if (needLogin()) return;
-  const { error } = mine ? await sb.from('post_likes').delete().eq('post_id', id).eq('user_id', user.id) : await sb.from('post_likes').insert({ post_id: id });
+  const [table, col] = kind === 'p' ? ['post_likes', 'post_id'] : ['post_comment_reactions', 'comment_id'];
+  let { error } = mine ? await sb.from(table).delete().eq(col, id).eq('user_id', user.id) : {};
+  if (!error && emoji !== mine) ({ error } = await sb.from(table).insert({ [col]: id, emoji }));
   if (error) showToast(error.message); loadPosts();
+}
+let rxTimer, rxLong = false;
+function rxPicker(b) {
+  document.querySelectorAll('.rx-pick').forEach((e) => e.remove());
+  const d = document.createElement('span'); d.className = 'rx-pick';
+  Object.entries(REACTS).forEach(([e, n]) => {
+    const o = document.createElement('button'); o.type = 'button'; o.textContent = e; o.title = n; o.setAttribute('aria-label', n);
+    o.onclick = () => { d.remove(); if (e !== b.dataset.mine) postReact(b.dataset.kind, b.dataset.id, e, b.dataset.mine); };
+    d.appendChild(o);
+  });
+  b.before(d);
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.rx-pick')) document.querySelectorAll('.rx-pick').forEach((x) => x.remove());
+  const b = e.target.closest('.rx'); rxLong = false;
+  if (b) rxTimer = setTimeout(() => { rxLong = true; rxPicker(b); }, 450);
+});
+['pointerup', 'pointercancel', 'scroll'].forEach((n) => document.addEventListener(n, () => clearTimeout(rxTimer), true));
+document.addEventListener('contextmenu', (e) => { const b = e.target.closest('.rx'); if (b) { e.preventDefault(); clearTimeout(rxTimer); rxLong = true; rxPicker(b); } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.rx'); if (!b) return;
+  if (rxLong) { rxLong = false; return; }
+  postReact(b.dataset.kind, b.dataset.id, b.dataset.mine || '👍', b.dataset.mine);
+});
+function replyToPost(postId, parentId, name) {
+  if (needLogin()) return;
+  const i = document.getElementById('pc-' + postId);
+  i.dataset.parent = parentId; i.placeholder = 'رد على ' + name; i.focus();
+}
+async function shareComment(id) {
+  const text = postCache['c' + id].body;
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); showToast('تم نسخ التعليق'); }
+  } catch (e) { if (e.name !== 'AbortError') showToast('تعذّرت المشاركة'); }
+}
+function editCom(id) {
+  const el = document.getElementById('com-' + id).querySelector('.fb-text');
+  if (el.querySelector('input')) return;
+  el.innerHTML = `<input maxlength="1000" aria-label="تعديل التعليق" value="${escapeHtml(postCache['c' + id].body)}"> <button class="btn" onclick="saveCom(${jsArg(id)},this)">حفظ</button> <button class="btn" onclick="loadPosts()">إلغاء</button>`;
+}
+async function saveCom(id, btn) {
+  const body = btn.parentElement.querySelector('input').value.trim(); if (!body) return;
+  const { error } = await sb.from('post_comments').update({ body }).eq('id', id);
+  if (error) return showToast(error.message); loadPosts();
 }
 async function commentPost(id) {
   if (needLogin()) return;
   const body = document.getElementById('pc-' + id).value.trim(); if (!body) return;
-  const { error } = await sb.from('post_comments').insert({ post_id: id, body });
+  const box = document.getElementById('pc-' + id), parent_id = box.dataset.parent || null;
+  const { error } = await sb.from('post_comments').insert({ post_id: id, body, parent_id });
+  if (!error && parent_id) openReplies.add(parent_id);
   if (error) return showToast(error.message); loadPosts();
 }
 async function delPost(table, id) {
