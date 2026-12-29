@@ -565,6 +565,7 @@
     #chat-body .wa-react button { width: min(38px, 10.5vw); height: 38px; border: 0; border-radius: 50%; background: none; font-size: 1.45rem; line-height: 1; padding: 0; cursor: pointer; color: #e9edef; }
     #chat-body .wa-react button.sel { background: #3b4a54; } #chat-body .wa-react button.more { background: #6b7377; font-size: 1.2rem; width: 32px; height: 32px; }
     #chat-body { padding-top: 58px; }
+    .teddy.off { filter: grayscale(1); opacity: .6; }
     /* تثبيت الألوان على كل الأجهزة: نخبر المتصفح بنوع كل وضع حتى لا يعدّله */
     :root { color-scheme: dark; }
     :root.light-mode { color-scheme: only light; }
@@ -1094,7 +1095,7 @@
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0">
-            <button id="reader-like" class="btn btn-gold" onclick="toggleChapterLike()">☆ 0</button>
+            <button id="reader-like" class="btn btn-gold" onclick="toggleChapterLike()"><span class="teddy off">🧸</span> 0</button>
             
             <button class="btn" onclick="setDisplayMode('reading')">وضع قراءة مريح</button>
             <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
@@ -1459,7 +1460,7 @@
             <p>بقلم: <strong ${w.userId ? `style="cursor:pointer;text-decoration:underline" onclick="openProfile('${w.userId}')"` : ''}>${escapeHtml(w.author)}</strong>${vb(w.userId)}${w.ageRating && w.ageRating !== 'all' ? ' <span class="badge">+' + w.ageRating + '</span>' : ''}</p>
             <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml((w.excerpt || w.content || '').slice(0, 130))}...</p>
           </div>
-          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <span>★ ${shortNum(likeCount(w.id))}</span> <span>👁 ${shortNum(w.reads)}</span></div>
+          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <span>${teddy(w.id)} ${shortNum(likeCount(w.id))}</span> <span>👁 ${shortNum(w.reads)}</span></div>
         </div>
       `).join('');
     }
@@ -2216,11 +2217,13 @@
     /* الإعجاب لكل فصل وحده، وعدد الرواية هو مجموع إعجابات فصولها */
     let likes = {}, myLikes = new Set(), chLikes = {}, myChLikes = new Set();
     const likeCount = (id) => likes[id] || 0;
+    const teddy = (id) => `<span class="teddy${myLikes.has(id) ? '' : ' off'}">🧸</span>`;
     const chKey = (id, ch) => id + ':' + ch;
     function refreshReaderLike() {
       const b = document.getElementById('reader-like'); if (!b || !currentWorkId) return;
       const k = chKey(currentWorkId, readerIdx);
-      b.textContent = `${myChLikes.has(k) ? '★' : '☆'} ${shortNum(chLikes[k])}`;
+      b.innerHTML = `<span class="teddy${myChLikes.has(k) ? '' : ' off'}">🧸</span> ${shortNum(chLikes[k])}`;
+      b.setAttribute('aria-pressed', myChLikes.has(k));
     }
     async function loadLikes() {
       const rows = [];
@@ -2953,7 +2956,7 @@
       const side = `<div class="card"><p>${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
         <hr><h4>المتابعون</h4><div class="pf-avs">${followers.slice(0, 7).map((i) => `<a href="#" title="${escapeHtml((info[i] || {}).username || '')}" onclick="event.preventDefault();openProfile('${i}')">${avatarHtml((info[i] || {}).avatar, (info[i] || {}).username, 38)}</a>`).join('') || '<span class="st-meta">لا أحد بعد</span>'}${followers.length > 7 ? `<span class="pf-more" onclick="setProfTab('followers')">+${followers.length - 7}</span>` : ''}</div></div>`;
       const wk = works.length ? works.map((x) => `<div class="pf-work">${x.cover && AV_OK.test(x.cover) ? `<img class="pf-wc" data-story="${x.id}" src="${x.cover}" alt="">` : `<div class="pf-wc" data-story="${x.id}"></div>`}
-        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${shortNum(x.reads)} • ★ ${shortNum(likeCount(x.id))} • ☰ ${x.chapters || 1} فصل</div>
+        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${shortNum(x.reads)} • ${teddy(x.id)} ${shortNum(likeCount(x.id))} • ☰ ${x.chapters || 1} فصل</div>
         <p style="font-size:.9rem">${escapeHtml((x.note || '').slice(0, 160))}</p>${stBadge(x)} ${tagsHtml(x)}
         <div><button class="btn btn-gold" onclick="openApprovedWork('${x.id}')">قراءة</button>${mine ? ` <button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل</button>` : ''}</div></div></div>`).join('') : '<p>لا قصص منشورة بعد.</p>';
       const all = getPublishedWorks();
@@ -3171,7 +3174,7 @@
       const isUp = (w) => w.updatedAt && (new Date(w.updatedAt) - new Date(w.submittedAt)) > 60000;
       const item = (w) => `<div class="hitem" data-story="${escapeHtml(w.id)}" title="${escapeHtml(w.title)}">
         <div class="hcover${w.cover ? '' : ' empty'}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : `<span>${escapeHtml(w.title)}</span>`}${isUp(w) ? '<em class="hnew">فصل جديد</em>' : ''}</div>
-        <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">★ ${shortNum(likeCount(w.id))} • 👁 ${shortNum(w.reads)}</div></div>`;
+        <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">${teddy(w.id)} ${shortNum(likeCount(w.id))} • 👁 ${shortNum(w.reads)}</div></div>`;
       const row = (box, title, list) => { box.innerHTML = list.length ? `<h2 class="home-h">${title}</h2><div class="hrow">${list.slice(0, 12).map(item).join('')}</div>` : ''; };
       row(nw, 'مقترحات وصلت حديثًا', all.slice().sort((a, b) => bt(b) - bt(a)));
     }
@@ -3270,7 +3273,7 @@
           <div class="sp-cover"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : escapeHtml(w.title)}</div>
           <div class="sp-info"><h2>${escapeHtml(w.title)}</h2>
             <div class="sp-author" ${w.userId ? `onclick="openProfile(${jsArg(w.userId)})"` : ''}>${avatarHtml(author.avatar, w.author, 36)} <span>${escapeHtml(author.username || w.author)}</span>${vb(w.userId)}</div>
-            <div class="sp-stats"><span>${spIc(SP_IC.eye)}${shortNum(w.reads)}</span><span>${spIc(SP_IC.star)}${shortNum(likeCount(id))}</span><span>${spIc(SP_IC.list)}<bdi>${total} فصل</bdi></span></div>
+            <div class="sp-stats"><span>${spIc(SP_IC.eye)}${shortNum(w.reads)}</span><span>${teddy(id)} ${shortNum(likeCount(id))}</span><span>${spIc(SP_IC.list)}<bdi>${total} فصل</bdi></span></div>
           </div>
         </div>
         <div class="sp-tabs"><button type="button" data-sp="sum" onclick="setStoryTab('sum')"><span>الملخص</span></button><button type="button" data-sp="parts" onclick="setStoryTab('parts')"><span>الفصول${fresh ? ` <small>${fresh} جديد</small>` : ''}</span></button></div>
@@ -3330,7 +3333,7 @@
       bars: '<path d="M5 21V11M12 21V4M19 21v-7" stroke-width="3.5"/>',
       share: '<circle cx="18" cy="5" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8.300 11l7.400-4.500M8.300 13l7.400 4.500"/>'
     };
-    const swCounts = (c, st, v) => `<div class="sw-counts"><span>${swIc(SW_IC.eye)}${shortNum(v)}</span><span>${swIc(SW_IC.star)}${shortNum(st)}</span><span>${swIc(SW_IC.chat)}${c}</span></div>`;
+    const swCounts = (c, st, v, id) => `<div class="sw-counts"><span>${swIc(SW_IC.eye)}${shortNum(v)}</span><span>${teddy(id)} ${shortNum(st)}</span><span>${swIc(SW_IC.chat)}${c}</span></div>`;
     const swDate = (d) => d ? new Date(d).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
     function setSwTab(t) { swTab = t; renderMyWorks(); }
     async function openStoryEditor(id) { await startEdit(id); setEdTab('index'); }
@@ -3361,7 +3364,7 @@
             <div class="sw-info"><a href="#" class="sw-title" onclick="event.preventDefault();${open}">${escapeHtml(x.title)}</a>
               <div class="sw-sub">${label}${nd ? ' - ' + nd + ' مسودة' : ''}</div>${ok ? '' : stBadge(x)}
               <div class="st-meta">تم التحديث ${swDate(x.updated_at || x.created_at)}</div>
-              ${swCounts(cmc[x.id] || 0, likeCount(x.id), x.reads || 0)}</div></div>
+              ${swCounts(cmc[x.id] || 0, likeCount(x.id), x.reads || 0, x.id)}</div></div>
           <div class="sw-btns">
             ${ok ? `<div class="sw-write"><button class="sw-orange" onclick="openAddChapter('${x.id}')">واصل الكتابة</button><details class="sw-dd"><summary class="sw-orange" aria-label="خيارات الكتابة">⌄</summary><div><button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل جديد</button><button class="btn" onclick="openStoryEditor('${x.id}')">الفهرس</button><button class="btn" onclick="startEdit('${x.id}')">تفاصيل القصة</button></div></details></div>` : ''}
             <div class="sw-row2"><button class="sw-btn" onclick="toggleStats('${x.id}')">${swIc(SW_IC.bars)}الإحصائيات</button>
