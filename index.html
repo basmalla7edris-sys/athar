@@ -552,6 +552,10 @@
     .wa-pill button { width: 38px; height: 38px; flex: none; border: 0; background: none; color: #aebac1; cursor: pointer; padding: 6px; }
     .wa-pill svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .wa-bar .wa-send svg { transform: none; }
+    #chat-body .wa-stq { flex-direction: row; align-items: stretch; gap: 10px; padding: 0 0 0 10px; overflow: hidden; cursor: default; text-align: left; }
+    .wa-stq > div { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 6px 8px 6px 0; }
+    .wa-stq span { max-width: 48vw; } .wa-stq svg { width: 15px; height: 15px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+    .wa-stq img { width: 62px; height: 62px; flex: none; object-fit: cover; }
     /* تثبيت الألوان على كل الأجهزة: نخبر المتصفح بنوع كل وضع حتى لا يعدّله */
     :root { color-scheme: dark; }
     :root.light-mode { color-scheme: only light; }
@@ -3579,13 +3583,16 @@
         box.dataset.chat = curChat; box.dataset.count = '';
         box.innerHTML = `<div class="wa-chat"><div class="wa-head"><button type="button" onclick="closeChat()" aria-label="رجوع">←</button>${ringed(curChat, avatarHtml(chatAv[curChat], chatName, 40))}<strong style="cursor:pointer" onclick="openProfile('${safeId(curChat)}')">${escapeHtml(chatName)}</strong></div><div id="chat-body"></div><div id="chat-reply" style="display:none"></div><div class="wa-bar"><div class="wa-pill"><input type="text" id="chat-text" placeholder="Message" dir="auto" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.isComposing)sendChat()" /><button type="button" onclick="sendChatImage()" aria-label="إرفاق صورة" title="إرفاق صورة"><svg viewBox="0 0 24 24"><path d="M20 11l-8.500 8.500a5 5 0 01-7-7L13 4a3.300 3.300 0 014.700 4.700L9.500 17a1.700 1.700 0 01-2.400-2.400L14.500 7"/></svg></button><button type="button" onclick="sendChatImage(true)" aria-label="الكاميرا" title="الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg></button></div><button type="button" class="wa-send" onclick="sendChat()" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div></div>`;
       }
-      const list = all.filter((m) => other(m) === curChat).reverse(), body = document.getElementById('chat-body');
+      const list = all.filter((m) => other(m) === curChat).reverse();
+      await loadThumbs(list);
+      const body = document.getElementById('chat-body');
+      if (!body || box.dataset.chat !== curChat) return;
       let day = '';
       const html = list.map((m) => { const me = m.fromId === user.id, id = safeId(m.id), p = splitMsg(m.text), img = chatImg(p.body);
         const link = (fn, t) => `<a href="#" class="st-meta" onclick="event.preventDefault();event.stopPropagation();${fn}">${t}</a>`;
         const actions = link(`setReply('${id}')`, 'رد') + (me ? (img ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ'));
         const label = dayLabel(m.at), sep = label !== day ? `<div class="wa-day">${day = label}</div>` : '';
-        let quote = '';
+        let quote = p.status ? statusQuote(p.status, me) : '';
         if (p.reply) { const o = list.find((x) => safeId(x.id) === p.reply);
           quote = `<div class="wa-quote${o && o.fromId === user.id ? ' mine' : ''}" data-q="${p.reply}"><b>${o ? (o.fromId === user.id ? 'You' : escapeHtml(chatName)) : ''}</b><span dir="auto">${o ? escapeHtml(msgPreview(o.text)) : 'رسالة محذوفة'}</span></div>`; }
         const time = new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
@@ -3593,6 +3600,8 @@
       if (body.dataset.html !== html) { body.dataset.html = html; body.innerHTML = html; }
       bindSwipe(body); drawReply();
       body.onclick = (e) => {
+        const sq = e.target.closest('[data-st]');
+        if (sq) { openStatusQuote(sq.dataset.st); return; }
         const qt = e.target.closest('[data-q]');
         if (qt) { const t = body.querySelector(`[data-m="${qt.dataset.q}"]`); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1200); } return; }
         const a = e.target.closest('[data-m]'); if (!a) return;
@@ -3606,7 +3615,50 @@
         if (!error) { jset(MSG_KEY, jget(MSG_KEY, []).map((m) => m.fromId === curChat ? { ...m, read: true } : m)); msgBadge(); }
       }
     }
-    const splitMsg = (t) => { const m = /^\u2063r:([\w-]+)\u2063([\s\S]*)$/.exec(String(t || '')); return m ? { reply: m[1], body: m[2] } : { reply: '', body: String(t || '') }; };
+    // prefix = بيانات الرد (على رسالة أو على حالة) وتبقى كما هي عند تعديل النص
+    function splitMsg(t) {
+      const s = String(t || ''), out = (body, more) => ({ reply: '', status: null, ...more, body, prefix: s.slice(0, s.length - body.length) });
+      let m = /^\u2063r:([\w-]+)\u2063([\s\S]*)$/.exec(s);
+      if (m) return out(m[2], { reply: m[1] });
+      m = /^\u2063s:([\w-]*)\u2063([^\u2063]*)\u2063(?:t:(data:image\/jpeg;base64,[A-Za-z0-9+\/=]+)\u2063)?([\s\S]*)$/.exec(s);
+      if (m) return out(m[4], { status: { id: m[1], quote: m[2], thumb: m[3] || '' } });
+      m = /^↩️ رد على حالة: «([\s\S]*?)»\n([\s\S]*)$/.exec(s);   // الردود القديمة
+      return m ? out(m[2], { status: { id: '', quote: m[1] } }) : out(s, {});
+    }
+    const stThumbs = {};
+    async function loadThumbs(list) {
+      const ids = [...new Set(list.map((m) => (splitMsg(m.text).status || {}).id).filter((id) => id && !(id in stThumbs)))];
+      if (!ids.length) return;
+      const { data, error } = await sb.from('statuses').select('id,image').in('id', ids);
+      if (error) return;
+      ids.forEach((id) => stThumbs[id] = ''); (data || []).forEach((x) => stThumbs[x.id] = x.image || '');
+    }
+    // تفتح الحالة إن كانت لا تزال معروضة (24 ساعة)، وإلا لا يحدث شيء
+    async function openStatusQuote(id) {
+      if (!id || !user) return;
+      const since = new Date(Date.now() - 864e5).toISOString();
+      const one = await sb.from('statuses').select('user_id').eq('id', id).gt('created_at', since).maybeSingle();
+      if (!one.data) return;
+      const r = await sb.from('statuses').select('*').eq('user_id', one.data.user_id).gt('created_at', since).order('created_at');
+      const at = (r.data || []).findIndex((x) => x.id === id); if (at < 0) return;
+      stWho = {}; stList = r.data; stGroups[one.data.user_id] = r.data; stIdx = at; showSt();
+    }
+    function smallThumb(src) {
+      return new Promise((done) => {
+        if (!src) return done('');
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = () => { try {
+          const c = document.createElement('canvas'), k = Math.min(img.width, img.height); c.width = c.height = 72;
+          c.getContext('2d').drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, 72, 72);
+          done(c.toDataURL('image/jpeg', 0.55));
+        } catch (e) { done(''); } };
+        img.onerror = () => done(''); img.src = src;
+      });
+    }
+    function statusQuote(st, me) {
+      const photo = st.quote.startsWith('📷'), text = photo ? st.quote.replace(/^📷\s*/, '') : st.quote, thumb = st.thumb || stThumbs[st.id];
+      return `<div class="wa-quote wa-stq${me ? '' : ' mine'}" dir="ltr" data-st="${st.id}"><div><b>${me ? escapeHtml(chatName) : 'You'} • Status</b><span dir="auto">${photo ? '<svg viewBox="0 0 24 24" aria-label="صورة"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg> ' : ''}${escapeHtml(text)}</span></div>${thumb ? `<img src="${escapeHtml(thumb)}" alt="">` : ''}</div>`;
+    }
     const joinMsg = (reply, body) => reply ? `\u2063r:${reply}\u2063${body}` : body;
     let replyTo = null;
     const currentReply = () => replyTo && replyTo.chat === curChat ? replyTo.id : '';
@@ -3679,7 +3731,7 @@
     async function editMsg(id) {
       const m = jget(MSG_KEY, []).find((x) => safeId(x.id) === id); if (!m || !sb || !user) return;
       const old = splitMsg(m.text), typed = (await askBox({ title: 'تعديل الرسالة', value: old.body, ok: 'حفظ' }) || '').trim(); if (!typed || typed === old.body) return;
-      const text = joinMsg(old.reply, typed);
+      const text = old.prefix + typed;
       const { data, error } = await sb.rpc('edit_message', { mid: String(m.id), new_text: text });
       if (error || !data) return showToast('تعذّر تعديل الرسالة');
       openReport = ''; await pullMessages(); renderChats();
@@ -3798,7 +3850,10 @@
       if (!st || !t || !profile) return;
       const p = await sb.from('profiles').select('username').eq('id', st.user_id).maybeSingle(); if (!p.data) return;
       const quote = (st.image ? '📷 ' : '') + (st.text === '📷' ? 'صورة' : st.text.slice(0, 80));
-      const { error } = await sb.from('messages').insert({ id: 'm' + Date.now(), from_id: user.id, to_id: st.user_id, from_name: profile.username, to_name: p.data.username, text: `↩️ رد على حالة: «${quote}»\n${t}` });
+      const head = `\u2063s:${safeId(st.id)}\u2063${quote.replace(/\u2063/g, '')}\u2063`, thumb = await smallThumb(st.image);
+      const send = (text) => sb.from('messages').insert({ id: 'm' + Date.now(), from_id: user.id, to_id: st.user_id, from_name: profile.username, to_name: p.data.username, text });
+      let { error } = await send(head + (thumb ? `t:${thumb}\u2063` : '') + t);
+      if (error && thumb) ({ error } = await send(head + t));
       if (error) return showToast(error.message);
       input.value = ''; showToast('أُرسل الرد إلى المحادثة');
       notify('', `${profile.username} ردّ على حالتك`, st.user_id, 'tab:messages'); pullMessages();
