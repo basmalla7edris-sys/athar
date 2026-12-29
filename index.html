@@ -1405,10 +1405,10 @@ async function loadPosts() {
         const kids = pc.filter((k) => k.parent_id === a.id);
         return one(a) + (kids.length ? `<details class="fb-replies" data-r="${a.id}" ${openReplies.has(a.id) ? 'open' : ''} ontoggle="this.open?openReplies.add(this.dataset.r):openReplies.delete(this.dataset.r)"><summary>عرض الردود (${kids.length})</summary>${kids.map(one).join('')}</details>` : '');
       }).join('')}
-      <input id="pc-${x.id}" maxlength="1000" placeholder="اكتبي تعليق..."> <button class="btn" onclick="commentPost(${jsArg(x.id)})">إرسال</button></div></div></article>`;
+      <input id="pc-${x.id}" maxlength="1000" placeholder="${replyState[x.id] ? 'رد على ' + escapeHtml(replyState[x.id].name) : 'اكتبي تعليق...'}"> <button class="btn" onclick="commentPost(${jsArg(x.id)})">إرسال</button></div></div></article>`;
   }).join('') || '<div class="card">لسه مفيش بوستات</div>';
 }
-const postCache = {};
+const postCache = {}, replyState = {}; // الرد المفتوح لكل بوست، عشان مايضيعش لو القائمة اتحدّثت
 function editPost(id) {
   const x = postCache[id], card = document.getElementById('post-' + id);
   if (!x || !card || card.querySelector('.fb-edit')) return;
@@ -1503,7 +1503,7 @@ document.addEventListener('click', (e) => {
 function replyToPost(postId, parentId, name, toId) {
   if (needLogin()) return;
   const i = document.getElementById('pc-' + postId);
-  i.dataset.parent = parentId; i.dataset.to = toId; i.placeholder = 'رد على ' + name; i.focus();
+  replyState[postId] = { parent: parentId, to: toId, name }; i.placeholder = 'رد على ' + name; i.focus();
 }
 async function shareComment(id) {
   const text = postCache['c' + id].body;
@@ -1525,15 +1525,11 @@ async function saveCom(id, btn) {
 async function commentPost(id) {
   if (needLogin()) return;
   const body = document.getElementById('pc-' + id).value.trim(); if (!body) return;
-  const box = document.getElementById('pc-' + id), parent_id = box.dataset.parent || null;
-  const { error } = await sb.from('post_comments').insert({ post_id: id, body, parent_id });
+  const box = document.getElementById('pc-' + id), r = replyState[id], parent_id = r ? r.parent : null;
+  const { error } = await sb.from('post_comments').insert({ post_id: id, body, parent_id, ...(r ? { reply_to: r.to } : {}) });
   if (!error && parent_id) openReplies.add(parent_id);
-  if (!error) {
-    const post = postCache[id], toId = parent_id && box.dataset.to;
-    // الإشعار يروح لصاحب التعليق اللي دوستي «رد» عليه، حتى لو كان هو نفسه رد
-    if (toId) notifyPost(toId, 'رد على تعليقك في البوستات');
-    if (post && toId !== post.user_id) notifyPost(post.user_id, toId ? 'رد على تعليق في البوست بتاعك' : 'علّق على البوست بتاعك');
-  }
+  // الإشعارات بقت بتتعمل في قاعدة البيانات نفسها (post-reply-notifications.sql)
+  if (!error) delete replyState[id];
   if (error) return showToast(error.message); loadPosts();
 }
 async function delPost(table, id) {
