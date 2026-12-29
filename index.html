@@ -1441,7 +1441,25 @@ const rxBtn = (kind, id, list) => {
   const m = (user && list.find((r) => r.user_id === user.id) || {}).emoji || '';
   return `<button class="fb-btn rx${m ? ' on' : ''}" data-kind="${kind}" data-id="${id}" data-mine="${m}" title="اضغطي مطولًا لاختيار ريأكت">${m ? m + ' ' + REACTS[m] : '👍 أعجبني'}</button>`;
 };
-const rxSum = (list) => list.length ? `<span class="fb-sum">${[...new Set(list.map((r) => r.emoji))].join('')} ${shortNum(list.length)}</span>` : '';
+const rxLists = {};
+const rxSum = (list) => {
+  if (!list.length) return '';
+  const key = list[0].comment_id ? 'c' + list[0].comment_id : 'p' + list[0].post_id;
+  rxLists[key] = list;
+  return `<button type="button" class="fb-btn fb-sum" title="مين عمل ريأكت" onclick="showReactors(${jsArg(key)})">${[...new Set(list.map((r) => r.emoji))].join('')} ${shortNum(list.length)}</button>`;
+};
+// قائمة أسماء اللي عملوا ريأكت
+async function showReactors(key) {
+  const list = rxLists[key] || [], who = await postPeople(list.map((r) => r.user_id));
+  document.getElementById('rx-who')?.remove();
+  const box = document.createElement('div'); box.id = 'rx-who';
+  box.style.cssText = 'position:fixed;inset:0;z-index:10001;background:#000a;display:flex;align-items:flex-end;justify-content:center';
+  box.innerHTML = `<div class="card" role="dialog" aria-label="الريأكتات" style="width:min(100%,480px);max-height:70vh;overflow:auto;margin:0">
+    <h3>الريأكتات (${list.length})</h3>${list.map((r) => { const u = who[r.user_id] || {}; return `<div class="fb-com" style="align-items:center">${avatarImg(u)}<strong style="flex:1">${escapeHtml(u.username || 'عضو')}${vb(r.user_id)}</strong><span title="${REACTS[r.emoji] || ''}" style="font-size:1.4rem">${r.emoji}</span></div>`; }).join('')}
+    <button type="button" class="btn">إغلاق</button></div>`;
+  box.onclick = (e) => { if (e.target === box || e.target.closest('.card > .btn')) box.remove(); };
+  document.body.appendChild(box);
+}
 const ago = (d) => {
   const m = Math.max(0, Math.floor((Date.now() - new Date(d)) / 60000));
   return m < 1 ? 'الآن' : m < 60 ? m + ' د' : m < 1440 ? Math.floor(m / 60) + ' س' : Math.floor(m / 1440) + ' ي';
