@@ -1389,7 +1389,7 @@ async function loadPosts() {
       return `<div class="fb-com" id="com-${a.id}">${avatarImg(u)}<div style="flex:1;min-width:0">
         <strong>${escapeHtml(u.username || 'عضو')}</strong>${vb(a.user_id)} <small>· ${ago(a.created_at)}</small>${fl}
         <div class="fb-text">${escapeHtml(a.body)}</div>
-        <div>${rxBtn('c', a.id, rs)}<button class="fb-btn" onclick="replyToPost(${jsArg(x.id)},${jsArg(a.parent_id || a.id)},${jsArg(u.username || '')})">رد</button><button class="fb-btn" onclick="shareComment(${jsArg(a.id)})">مشاركة</button>
+        <div>${rxBtn('c', a.id, rs)}<button class="fb-btn" onclick="replyToPost(${jsArg(x.id)},${jsArg(a.parent_id || a.id)},${jsArg(u.username || '')},${jsArg(a.user_id)})">رد</button><button class="fb-btn" onclick="shareComment(${jsArg(a.id)})">مشاركة</button>
         ${user && a.user_id === user.id ? `<button class="fb-btn" onclick="editCom(${jsArg(a.id)})">تعديل</button>` : ''}${mayDel(a) ? `<button class="fb-btn" onclick="delPost('post_comments',${jsArg(a.id)})">حذف</button>` : ''}${rxSum(rs)}</div></div></div>`;
     };
     const pc = coms.filter((a) => a.post_id === x.id);
@@ -1482,10 +1482,10 @@ document.addEventListener('click', (e) => {
   if (rxLong) { rxLong = false; return; }
   postReact(b.dataset.kind, b.dataset.id, b.dataset.mine || '👍', b.dataset.mine);
 });
-function replyToPost(postId, parentId, name) {
+function replyToPost(postId, parentId, name, toId) {
   if (needLogin()) return;
   const i = document.getElementById('pc-' + postId);
-  i.dataset.parent = parentId; i.placeholder = 'رد على ' + name; i.focus();
+  i.dataset.parent = parentId; i.dataset.to = toId; i.placeholder = 'رد على ' + name; i.focus();
 }
 async function shareComment(id) {
   const text = postCache['c' + id].body;
@@ -1511,9 +1511,10 @@ async function commentPost(id) {
   const { error } = await sb.from('post_comments').insert({ post_id: id, body, parent_id });
   if (!error && parent_id) openReplies.add(parent_id);
   if (!error) {
-    const post = postCache[id], parent = parent_id && postCache['c' + parent_id];
-    if (parent) notifyPost(parent.user_id, 'رد على تعليقك في البوستات');
-    if (post && (!parent || parent.user_id !== post.user_id)) notifyPost(post.user_id, parent ? 'رد على تعليق في البوست بتاعك' : 'علّق على البوست بتاعك');
+    const post = postCache[id], toId = parent_id && box.dataset.to;
+    // الإشعار يروح لصاحب التعليق اللي دوستي «رد» عليه، حتى لو كان هو نفسه رد
+    if (toId) notifyPost(toId, 'رد على تعليقك في البوستات');
+    if (post && toId !== post.user_id) notifyPost(post.user_id, toId ? 'رد على تعليق في البوست بتاعك' : 'علّق على البوست بتاعك');
   }
   if (error) return showToast(error.message); loadPosts();
 }
