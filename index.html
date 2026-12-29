@@ -4218,8 +4218,9 @@ async function loadPosts() {
     const mine = !!user && likesList.some((a) => a.post_id === x.id && a.user_id === user.id);
     const pc = coms.filter((a) => a.post_id === x.id);
     const follow = user && x.user_id !== user.id && !followed.has(x.user_id) ? ` · <button class="fb-btn fb-link" onclick="followFromPost(${jsArg(x.user_id)})">متابعة</button>` : '';
-    const menu = mayDel(x) ? `<details class="fb-menu"><summary aria-label="خيارات">•••</summary><button class="btn btn-reject" onclick="delPost('posts',${jsArg(x.id)})">حذف</button></details>` : '';
-    return `<article class="fb-post">${postHead(x, who[x.user_id], follow, menu)}${postBody(x)}
+    const menu = mayDel(x) ? `<details class="fb-menu"><summary aria-label="خيارات">•••</summary>${user && x.user_id === user.id ? `<button class="btn" onclick="editPost(${jsArg(x.id)})">تعديل</button>` : ''}<button class="btn btn-reject" onclick="delPost('posts',${jsArg(x.id)})">حذف</button></details>` : '';
+    postCache[x.id] = x;
+    return `<article class="fb-post" id="post-${x.id}">${postHead(x, who[x.user_id], follow, menu)}${postBody(x)}
       <div class="fb-pad">
       <button class="fb-btn${mine ? ' on' : ''}" aria-pressed="${mine}" aria-label="إعجاب" onclick="likePost(${jsArg(x.id)},${mine})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c2 0 3 1.5 2.5 3.5L13 10h5.5c1.2 0 2 1 1.7 2.2l-1.6 6.3c-.3 1-1 1.5-2 1.5H7"/></svg> ${shortNum(likesList.filter((a) => a.post_id === x.id).length)}</button>
       <button class="fb-btn" aria-label="التعليقات" onclick="toggleComments(${jsArg(x.id)})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-5 0-9 3.1-9 7 0 2 1 3.7 2.7 5L5 20l4.3-2.2c.9.2 1.8.2 2.7.2 5 0 9-3.1 9-7s-4-7-9-7z"/></svg> ${shortNum(pc.length)}</button>
@@ -4227,6 +4228,34 @@ async function loadPosts() {
       ${pc.map((a) => `<p><strong>${escapeHtml((who[a.user_id] || {}).username || 'عضو')}:</strong> ${escapeHtml(a.body)} ${mayDel(a) ? `<button class="fb-btn" onclick="delPost('post_comments',${jsArg(a.id)})">حذف</button>` : ''}</p>`).join('')}
       <input id="pc-${x.id}" maxlength="1000" placeholder="اكتبي تعليق..."> <button class="btn" onclick="commentPost(${jsArg(x.id)})">إرسال</button></div></div></article>`;
   }).join('') || '<div class="card">لسه مفيش بوستات</div>';
+}
+const postCache = {};
+function editPost(id) {
+  const x = postCache[id], card = document.getElementById('post-' + id);
+  if (!x || !card || card.querySelector('.fb-edit')) return;
+  card.querySelector('.fb-menu').open = false;
+  card.insertAdjacentHTML('afterbegin', `<div class="fb-edit fb-pad">
+    <textarea rows="4" maxlength="3000" style="width:100%" aria-label="تعديل النص">${escapeHtml(x.body)}</textarea>
+    <label>${x.image ? 'تغيير الصورة' : 'إضافة صورة'}: <input type="file" accept="image/*"></label>
+    ${x.image ? '<label><input type="checkbox"> حذف الصورة</label>' : ''}
+    <div><button class="btn btn-gold" onclick="saveEdit(${jsArg(id)},this)">حفظ</button> <button class="btn" onclick="this.closest('.fb-edit').remove()">إلغاء</button></div></div>`);
+}
+async function saveEdit(id, btn) {
+  if (needLogin()) return;
+  const form = btn.closest('.fb-edit'), x = postCache[id];
+  const body = form.querySelector('textarea').value.trim(), file = form.querySelector('input[type=file]').files[0];
+  const remove = !!(form.querySelector('input[type=checkbox]') || {}).checked;
+  if (!body && !file && (!x.image || remove)) return showToast('البوست لازم يكون فيه نص أو صورة');
+  btn.disabled = true;
+  try {
+    const image = file ? await shrinkImage(file) : null;
+    const { data, error } = await sb.rpc('edit_post', { p_id: id, p_body: body, p_image: image, p_remove: remove });
+    if (error) return showToast('تعذّر التعديل: ' + error.message);
+    if (data === 'pending') { notify(OWNER_NAME, `${profile.username} عدّل بوست وينتظر المراجعة`, adminId, 'tab:owner'); showToast('تم إرسال التعديل للمراجعة'); }
+    else showToast('تم تعديل البوست');
+    loadPosts();
+  } catch (e) { showToast('تعذّر قراءة الصورة'); }
+  finally { btn.disabled = false; }
 }
 async function likePost(id, mine) {
   if (needLogin()) return;
