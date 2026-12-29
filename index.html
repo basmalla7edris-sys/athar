@@ -386,7 +386,8 @@
     .ed-wrap.ed-fs { position: fixed; inset: 0; z-index: 9999; background: var(--bg-deep); padding: 12px; display: flex; flex-direction: column; margin: 0; }
     .ed-wrap.ed-fs .ed-area { flex: 1; min-height: 0; resize: none; }
     #reader-content p.para.quote { border-right: 3px solid var(--gold); padding-right: 12px; font-style: italic; opacity: .92; }
-    #reader-content p.para.center { text-align: center; padding-left: 0; }
+    #reader-content p.para.center, #ed-preview-body p.para.center, .ed-live p.para.center { text-align: center !important; padding: 0; }
+    .blank-line { height: 1.6em; }
     hr.scene { border: none; text-align: center; margin: 1.2em 0; }
     hr.scene::after { content: '✦ ✦ ✦'; color: var(--gold); letter-spacing: 6px; }
     .chimg { max-width: 100%; border-radius: 8px; display: block; margin: 12px auto; }
@@ -2932,7 +2933,9 @@ async function reviewPost(id, ok) {
     function buildParas(box, text, bubbles) {
       box.innerHTML = ''; let i = 0;
       String(text || '').split('\n').forEach((raw) => {
-        const t = raw.trim(); if (!t) return;
+        const t = raw.trim();
+        // السطر الفارغ يظهر كمسافة (من غير ما يغيّر ترقيم فقرات التعليقات)
+        if (!t) { const gap = document.createElement('div'); gap.className = 'blank-line'; box.appendChild(gap); return; }
         const k = i++, clean = t.replace(/[\u200B-\u200F\u2060\uFEFF]/g, ''); let m, el;
         if (/^-{3,}$/.test(clean)) { el = document.createElement('hr'); el.className = 'scene'; }
         else if ((m = clean.match(/^!\[[^\]]*\]\(([^)\s]+)\)$/))) {
@@ -3017,10 +3020,22 @@ async function reviewPost(id, ok) {
         const out = lines.map((x) => { const bare = x.replace(/^(> |:: )/, ''); return all ? bare : p + bare; }).join('\n');
         ta.value = v.slice(0, a) + out + v.slice(b); ta.focus(); ta.setSelectionRange(a, a + out.length); ta.dispatchEvent(new Event('input'));
       };
+      // لو المظلل جملة من وسط السطر: ننزّلها في سطر لوحدها عشان تتوسّط هي بس
+      const isolate = () => {
+        let s = ta.selectionStart, e = ta.selectionEnd; const v = ta.value;
+        while (s < e && /\s/.test(v[s])) s++;
+        while (e > s && /\s/.test(v[e - 1])) e--;
+        if (s === e) return;
+        const before = v.slice(0, s).replace(/[ \t]+$/, ''), after = v.slice(e).replace(/^[ \t]+/, ''), mid = v.slice(s, e);
+        const l = before && !before.endsWith('\n') && !/(^|\n)(> |::)$/.test(before) ? '\n' : '';
+        const r = after && !after.startsWith('\n') ? '\n' : '';
+        const head = /(^|\n)(> |::)$/.test(before) ? before + ' ' : before + l;
+        ta.value = head + mid + r + after; ta.setSelectionRange(head.length, head.length + mid.length);
+      };
       bar.querySelector('.ed-tools').addEventListener('click', (ev) => {
         const k = ev.target.closest('button') && ev.target.closest('button').dataset.k; if (!k) return;
         if (k === 'b') wrapSel('**', '**'); else if (k === 'i') wrapSel('__', '__'); else if (k === 'q') prefix('> ');
-        else if (k === 'c') prefix(':: '); else if (k === 'h') edInsert(ta, '\n---\n'); else if (k === 'img') pickChapterImage(ta); else if (k === 'pv') previewText(ta.value);
+        else if (k === 'c') { isolate(); prefix(':: '); } else if (k === 'h') edInsert(ta, '\n---\n'); else if (k === 'img') pickChapterImage(ta); else if (k === 'pv') previewText(ta.value);
       });
       const fb = bar.querySelector('.ed-full');
       fb.addEventListener('click', () => { const on = wrap.classList.toggle('ed-fs'); fb.textContent = on ? 'تصغير' : 'ملء الشاشة'; if (on) ta.focus(); });
