@@ -1324,7 +1324,8 @@ async function postPeople(ids) {
   (r.data || []).forEach((x) => m[x.id] = x); return m;
 }
 const avatarImg = (u = {}) => u.avatar ? `<img class="fb-av" src="${escapeHtml(u.avatar)}" alt="">` : '<span class="fb-av">👤</span>';
-const postHead = (x, u = {}, extra = '', menu = '') => `<div class="fb-head fb-pad">${avatarImg(u)}<div><strong>${escapeHtml(u.username || 'عضو')}</strong>${vb(x.user_id)}${extra}<small>${fmt(x.created_at)}</small></div>${menu}</div>`;
+const toProf = (id, html) => `<a href="#" style="color:inherit;text-decoration:none" onclick="event.preventDefault();document.getElementById('rx-who')?.remove();openProfile(${jsArg(id)})">${html}</a>`;
+const postHead = (x, u = {}, extra = '', menu = '') => `<div class="fb-head fb-pad">${toProf(x.user_id, avatarImg(u))}<div>${toProf(x.user_id, `<strong>${escapeHtml(u.username || 'عضو')}</strong>`)}${vb(x.user_id)}${extra}<small>${fmt(x.created_at)}</small></div>${menu}</div>`;
 const postBody = (x) => `${x.body ? `<div class="fb-pad"><p class="fb-text${x.body.length > 90 ? ' clip' : ''}">${escapeHtml(x.body)}</p>${x.body.length > 90 ? `<button class="fb-btn" onclick="this.previousElementSibling.classList.toggle('clip')">المزيد</button>` : ''}</div>` : ''}${x.image ? `<img class="fb-img" src="${escapeHtml(x.image)}" alt="صورة البوست">` : ''}`;
 const openComments = new Set();
 function toggleComments(id) {
@@ -1388,8 +1389,8 @@ async function loadPosts() {
       const u = who[a.user_id] || {}, rs = reacts.filter((r) => r.comment_id === a.id);
       const fl = user && a.user_id !== user.id && !followed.has(a.user_id) ? ` · <button class="fb-btn fb-link" onclick="followFromPost(${jsArg(a.user_id)})">متابعة</button>` : '';
       postCache['c' + a.id] = a;
-      return `<div class="fb-com" id="com-${a.id}">${avatarImg(u)}<div style="flex:1;min-width:0">
-        <strong>${escapeHtml(u.username || 'عضو')}</strong>${vb(a.user_id)} <small>· ${ago(a.created_at)}</small>${fl}
+      return `<div class="fb-com" id="com-${a.id}">${toProf(a.user_id, avatarImg(u))}<div style="flex:1;min-width:0">
+        ${toProf(a.user_id, `<strong>${escapeHtml(u.username || 'عضو')}</strong>`)}${vb(a.user_id)} <small>· ${ago(a.created_at)}</small>${fl}
         <div class="fb-text">${escapeHtml(a.body)}</div>
         <div>${rxBtn('c', a.id, rs)}<button class="fb-btn" onclick="replyToPost(${jsArg(x.id)},${jsArg(a.parent_id || a.id)},${jsArg(u.username || '')},${jsArg(a.user_id)})">رد</button><button class="fb-btn" onclick="shareComment(${jsArg(a.id)})">مشاركة</button>
         ${user && a.user_id === user.id ? `<button class="fb-btn" onclick="editCom(${jsArg(a.id)})">تعديل</button>` : ''}${mayDel(a) ? `<button class="fb-btn" onclick="delPost('post_comments',${jsArg(a.id)})">حذف</button>` : ''}${rxSum(rs)}</div></div></div>`;
@@ -1457,7 +1458,7 @@ async function showReactors(key) {
   const box = document.createElement('div'); box.id = 'rx-who';
   box.style.cssText = 'position:fixed;inset:0;z-index:10001;background:#000a;display:flex;align-items:flex-end;justify-content:center';
   box.innerHTML = `<div class="card" role="dialog" aria-label="الريأكتات" style="width:min(100%,480px);max-height:70vh;overflow:auto;margin:0">
-    <h3>الريأكتات (${list.length})</h3>${list.map((r) => { const u = who[r.user_id] || {}; return `<div class="fb-com" style="align-items:center">${avatarImg(u)}<strong style="flex:1">${escapeHtml(u.username || 'عضو')}${vb(r.user_id)}</strong><span title="${REACTS[r.emoji] || ''}" style="font-size:1.4rem">${r.emoji}</span></div>`; }).join('')}
+    <h3>الريأكتات (${list.length})</h3>${list.map((r) => { const u = who[r.user_id] || {}; return `<div class="fb-com" style="align-items:center">${toProf(r.user_id, avatarImg(u))}<strong style="flex:1">${toProf(r.user_id, escapeHtml(u.username || 'عضو'))}${vb(r.user_id)}</strong><span title="${REACTS[r.emoji] || ''}" style="font-size:1.4rem">${r.emoji}</span></div>`; }).join('')}
     <button type="button" class="btn">إغلاق</button></div>`;
   box.onclick = (e) => { if (e.target === box || e.target.closest('.card > .btn')) box.remove(); };
   document.body.appendChild(box);
@@ -3913,7 +3914,7 @@ async function reviewPost(id, ok) {
       }
       if (box.dataset.chat !== curChat) {
         box.dataset.chat = curChat; box.dataset.count = '';
-        box.innerHTML = `<div class="wa-chat"><div class="wa-head"><button type="button" onclick="closeChat()" aria-label="رجوع">←</button>${ringed(curChat, avatarHtml(chatAv[curChat], chatName, 40))}<strong style="cursor:pointer" onclick="openProfile('${safeId(curChat)}')">${escapeHtml(chatName)}</strong></div><div id="chat-body"></div><div id="chat-reply" style="display:none"></div><div class="wa-bar"><div class="wa-pill"><input type="text" id="chat-text" placeholder="Message" dir="auto" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.isComposing)sendChat()" /><button type="button" onclick="sendChatImage()" aria-label="إرفاق صورة" title="إرفاق صورة"><svg viewBox="0 0 24 24"><path d="M20 11l-8.500 8.500a5 5 0 01-7-7L13 4a3.300 3.300 0 014.700 4.700L9.500 17a1.700 1.700 0 01-2.400-2.400L14.500 7"/></svg></button><button type="button" onclick="sendChatImage(true)" aria-label="الكاميرا" title="الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg></button></div><button type="button" class="wa-send" onclick="sendChat()" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div></div>`;
+        box.innerHTML = `<div class="wa-chat"><div class="wa-head"><button type="button" onclick="closeChat()" aria-label="رجوع">←</button>${ringed(curChat, avatarHtml(chatAv[curChat], chatName, 40))}<strong style="cursor:pointer" onclick="openProfile('${safeId(curChat)}')">${escapeHtml(chatName)}</strong></div><div id="chat-body"></div><div id="chat-reply" style="display:none"></div><div class="wa-bar"><div class="wa-pill"><input type="text" id="chat-text" placeholder="Message" enterkeyhint="send" dir="auto" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.isComposing)sendChat()" /><button type="button" onclick="sendChatImage()" aria-label="إرفاق صورة" title="إرفاق صورة"><svg viewBox="0 0 24 24"><path d="M20 11l-8.500 8.500a5 5 0 01-7-7L13 4a3.300 3.300 0 014.700 4.700L9.500 17a1.700 1.700 0 01-2.400-2.400L14.500 7"/></svg></button><button type="button" onclick="sendChatImage(true)" aria-label="الكاميرا" title="الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg></button></div><button type="button" class="wa-send" onmousedown="event.preventDefault()" onclick="sendChat()" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div></div>`;
       }
       const list = all.filter((m) => other(m) === curChat).reverse();
       await loadThumbs(list);
@@ -4102,7 +4103,7 @@ async function reviewPost(id, ok) {
     }
     async function sendChat() {
       const input = document.getElementById('chat-text'), text = input.value.trim(); if (!text || !profile) return;
-      input.value = '';
+      input.value = ''; input.focus();
       const { error } = await sb.from('messages').insert({ id: 'm' + Date.now(), from_id: user.id, to_id: curChat, from_name: profile.username, to_name: chatName, text: joinMsg(currentReply(), text) });
       if (error) { input.value = text; return showToast(error.message); }
       clearReply();
