@@ -1451,8 +1451,14 @@ async function postReact(kind, id, emoji, mine) {
   const [table, col] = kind === 'p' ? ['post_likes', 'post_id'] : ['post_comment_reactions', 'comment_id'];
   let { error } = mine ? await sb.from(table).delete().eq(col, id).eq('user_id', user.id) : {};
   if (!error && emoji !== mine) ({ error } = await sb.from(table).insert({ [col]: id, emoji }));
-  if (error) showToast(error.message); loadPosts();
+  if (error) showToast(error.message);
+  else if (!mine) {
+    const t = postCache[(kind === 'p' ? '' : 'c') + id];
+    if (t) notifyPost(t.user_id, `عمل ريأكت ${emoji} على ${kind === 'p' ? 'البوست بتاعك' : 'تعليقك'}`);
+  }
+  loadPosts();
 }
+const notifyPost = (to, what) => { if (to && to !== user.id && profile) notify('', `${profile.username} ${what}`, to, 'tab:posts'); };
 let rxTimer, rxLong = false;
 function rxPicker(b) {
   document.querySelectorAll('.rx-pick').forEach((e) => e.remove());
@@ -1504,6 +1510,11 @@ async function commentPost(id) {
   const box = document.getElementById('pc-' + id), parent_id = box.dataset.parent || null;
   const { error } = await sb.from('post_comments').insert({ post_id: id, body, parent_id });
   if (!error && parent_id) openReplies.add(parent_id);
+  if (!error) {
+    const post = postCache[id], parent = parent_id && postCache['c' + parent_id];
+    if (parent) notifyPost(parent.user_id, 'رد على تعليقك في البوستات');
+    if (post && (!parent || parent.user_id !== post.user_id)) notifyPost(post.user_id, parent ? 'رد على تعليق في البوست بتاعك' : 'علّق على البوست بتاعك');
+  }
   if (error) return showToast(error.message); loadPosts();
 }
 async function delPost(table, id) {
@@ -2513,6 +2524,8 @@ async function reviewPost(id, ok) {
         : await sb.from('chapter_likes').insert({ work_id: id, chapter: ch, user_id: user.id });
       likeBusy = false;
       if (error) return showToast(error.message);
+      const wk = getPublishedWorks().find((n) => n.id === id);
+      if (!on && profile && wk && wk.userId && wk.userId !== user.id) notify('', `${profile.username} عمل فوت على الفصل «${(readerChapters[ch] || {}).title || 'الفصل ' + (ch + 1)}» في «${wk.title}»`, wk.userId, 'work:' + id);
       await loadLikes(); refreshReaderLike(); renderLibrary(); renderHome();
     }
     function bumpRead(id) {
@@ -2526,7 +2539,7 @@ async function reviewPost(id, ok) {
       const { error } = await sb.from('comments').insert({ id: 'c' + Date.now(), work_id: currentWorkId, chapter: readerIdx, user_id: user.id, text: t });
       if (error) return showToast(error.message);
       const w = getPublishedWorks().find((n) => n.id === currentWorkId);
-      if (w && w.userId && w.userId !== user.id) notify('', `${profile.username} علّق على «${w.title}»`, w.userId, 'work:' + w.id);
+      if (w && w.userId && w.userId !== user.id) notify('', `${profile.username} علّق على الفصل «${(readerChapters[readerIdx] || {}).title || 'الفصل ' + (readerIdx + 1)}» في «${w.title}»`, w.userId, 'work:' + w.id);
       document.getElementById('cm-text').value = ''; loadComments();
     });
 
@@ -2707,7 +2720,7 @@ async function reviewPost(id, ok) {
       const { error } = await sb.from('comments').insert({ id: 'c' + Date.now(), work_id: currentWorkId, chapter: readerIdx, para: i, user_id: user.id, text: t });
       if (error) return showToast(error.message);
       const w = getPublishedWorks().find((n) => n.id === currentWorkId);
-      if (w && w.userId && w.userId !== user.id) notify('', `${profile.username} علّق على فقرة في «${w.title}»`, w.userId, 'work:' + w.id);
+      if (w && w.userId && w.userId !== user.id) notify('', `${profile.username} علّق على فقرة في الفصل «${(readerChapters[readerIdx] || {}).title || 'الفصل ' + (readerIdx + 1)}» من «${w.title}»`, w.userId, 'work:' + w.id);
       loadParaComments(); loadReaderStats();
     }
     async function delParaComment(id) { await sb.from('comments').delete().eq('id', id); loadParaComments(); loadReaderStats(); }
