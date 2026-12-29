@@ -1446,7 +1446,7 @@
             <p>بقلم: <strong ${w.userId ? `style="cursor:pointer;text-decoration:underline" onclick="openProfile('${w.userId}')"` : ''}>${escapeHtml(w.author)}</strong>${vb(w.userId)}${w.ageRating && w.ageRating !== 'all' ? ' <span class="badge">+' + w.ageRating + '</span>' : ''}</p>
             <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml((w.excerpt || w.content || '').slice(0, 130))}...</p>
           </div>
-          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <span>★ ${likeCount(w.id)}</span> <span>👁 ${w.reads || 0}</span></div>
+          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <span>★ ${shortNum(likeCount(w.id))}</span> <span>👁 ${shortNum(w.reads)}</span></div>
         </div>
       `).join('');
     }
@@ -2207,7 +2207,7 @@
     function refreshReaderLike() {
       const b = document.getElementById('reader-like'); if (!b || !currentWorkId) return;
       const k = chKey(currentWorkId, readerIdx);
-      b.textContent = `${myChLikes.has(k) ? '★' : '☆'} ${chLikes[k] || 0}`;
+      b.textContent = `${myChLikes.has(k) ? '★' : '☆'} ${shortNum(chLikes[k])}`;
     }
     async function loadLikes() {
       const rows = [];
@@ -2326,7 +2326,7 @@
         const rows = {};
         (cr.data || []).filter((x) => x.work_id === w.id).forEach((x) => rows[x.chapter] = { r: x.reads, c: 0 });
         (cm.data || []).filter((x) => x.work_id === w.id).forEach((x) => { (rows[x.chapter] = rows[x.chapter] || { r: 0, c: 0 }).c++; });
-        return `<p><strong>${escapeHtml(w.title)}</strong> — قراءات ${w.reads || 0} ، إعجابات ${likeCount(w.id)}</p>` + Object.keys(rows).sort((a, b) => a - b).map((k) => `<p style="font-size:.85rem;margin-right:12px">فصل ${+k + 1}: قراءات ${rows[k].r} ، تعليقات ${rows[k].c}</p>`).join('');
+        return `<p><strong>${escapeHtml(w.title)}</strong> — قراءات ${shortNum(w.reads)} ، نجوم ${shortNum(likeCount(w.id))}</p>` + Object.keys(rows).sort((a, b) => a - b).map((k) => `<p style="font-size:.85rem;margin-right:12px">فصل ${+k + 1}: قراءات ${shortNum(rows[k].r)} ، تعليقات ${rows[k].c}</p>`).join('');
       }).join('');
     }
 
@@ -2940,7 +2940,7 @@
       const side = `<div class="card"><p>${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
         <hr><h4>المتابعون</h4><div class="pf-avs">${followers.slice(0, 7).map((i) => `<a href="#" title="${escapeHtml((info[i] || {}).username || '')}" onclick="event.preventDefault();openProfile('${i}')">${avatarHtml((info[i] || {}).avatar, (info[i] || {}).username, 38)}</a>`).join('') || '<span class="st-meta">لا أحد بعد</span>'}${followers.length > 7 ? `<span class="pf-more" onclick="setProfTab('followers')">+${followers.length - 7}</span>` : ''}</div></div>`;
       const wk = works.length ? works.map((x) => `<div class="pf-work">${x.cover && AV_OK.test(x.cover) ? `<img class="pf-wc" data-story="${x.id}" src="${x.cover}" alt="">` : `<div class="pf-wc" data-story="${x.id}"></div>`}
-        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${x.reads || 0} • ★ ${likeCount(x.id)} • ☰ ${x.chapters || 1} فصل</div>
+        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${shortNum(x.reads)} • ★ ${shortNum(likeCount(x.id))} • ☰ ${x.chapters || 1} فصل</div>
         <p style="font-size:.9rem">${escapeHtml((x.note || '').slice(0, 160))}</p>${stBadge(x)} ${tagsHtml(x)}
         <div><button class="btn btn-gold" onclick="openApprovedWork('${x.id}')">قراءة</button>${mine ? ` <button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل</button>` : ''}</div></div></div>`).join('') : '<p>لا قصص منشورة بعد.</p>';
       const all = getPublishedWorks();
@@ -3143,7 +3143,12 @@
     }
     applyFonts();
     /* --- الرئيسية: أغلفة بجانب بعضها --- */
-    const fmtNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n);
+    // 1…999 كما هي، ثم 1K و1.1K (بدون تقريب لأعلى)، ثم 1M
+    function shortNum(n) {
+      n = Number(n) || 0;
+      const cut = (unit) => Math.floor(n / (unit / 10)) / 10;
+      return n >= 1e6 ? cut(1e6) + 'M' : n >= 1e3 ? cut(1e3) + 'K' : String(n);
+    }
     function renderHome() {
       const nw = document.getElementById('home-new'); if (!nw) return;
       renderContinue();
@@ -3153,7 +3158,7 @@
       const isUp = (w) => w.updatedAt && (new Date(w.updatedAt) - new Date(w.submittedAt)) > 60000;
       const item = (w) => `<div class="hitem" data-story="${escapeHtml(w.id)}" title="${escapeHtml(w.title)}">
         <div class="hcover${w.cover ? '' : ' empty'}"${w.cover ? ` style="background-image:url('${w.cover}')"` : ''}>${w.cover ? '' : `<span>${escapeHtml(w.title)}</span>`}${isUp(w) ? '<em class="hnew">فصل جديد</em>' : ''}</div>
-        <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">★ ${fmtNum(likeCount(w.id))} • 👁 ${fmtNum(w.reads || 0)}</div></div>`;
+        <div class="hname">${escapeHtml(w.title)}</div><div class="hviews">★ ${shortNum(likeCount(w.id))} • 👁 ${shortNum(w.reads)}</div></div>`;
       const row = (box, title, list) => { box.innerHTML = list.length ? `<h2 class="home-h">${title}</h2><div class="hrow">${list.slice(0, 12).map(item).join('')}</div>` : ''; };
       row(nw, 'مقترحات وصلت حديثًا', all.slice().sort((a, b) => bt(b) - bt(a)));
     }
@@ -3212,7 +3217,6 @@
     function previewMyWork(id) { const w = myWorksCache[id]; if (w) previewText(w.content); }
     /* ===== صفحة الرواية ===== */
     var storyId = null, storyTab = 'sum', storySeq = 0;
-    const shortNum = (n) => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n || 0);
     const arDate = (d) => d ? new Date(d).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
     const spIc = (d) => `<svg class="sp-ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     const SP_IC = {
@@ -3302,7 +3306,7 @@
       box.style.display = 'block'; box.innerHTML = 'جارٍ التحميل...';
       const [cr, cm] = await Promise.all([sb.from('chapter_reads').select('*').eq('work_id', id), sb.from('comments').select('chapter').eq('work_id', id)]);
       const w = myWorksCache[id], chs = parseChapters(w.content);
-      box.innerHTML = chs.map((c, k) => { const r = (cr.data || []).find((x) => x.chapter === k); return `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span><span class="st-meta">👁 ${r ? r.reads : 0} • 💬 ${(cm.data || []).filter((x) => x.chapter === k).length}</span></div>`; }).join('');
+      box.innerHTML = chs.map((c, k) => { const r = (cr.data || []).find((x) => x.chapter === k); return `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span><span class="st-meta">👁 ${shortNum(r && r.reads)} • 💬 ${(cm.data || []).filter((x) => x.chapter === k).length}</span></div>`; }).join('');
     }
     let swTab = 'pub';
     const swIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -3313,7 +3317,7 @@
       bars: '<path d="M5 21V11M12 21V4M19 21v-7" stroke-width="3.5"/>',
       share: '<circle cx="18" cy="5" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8.300 11l7.400-4.500M8.300 13l7.400 4.500"/>'
     };
-    const swCounts = (c, st, v) => `<div class="sw-counts"><span>${swIc(SW_IC.eye)}${v}</span><span>${swIc(SW_IC.star)}${st}</span><span>${swIc(SW_IC.chat)}${c}</span></div>`;
+    const swCounts = (c, st, v) => `<div class="sw-counts"><span>${swIc(SW_IC.eye)}${shortNum(v)}</span><span>${swIc(SW_IC.star)}${shortNum(st)}</span><span>${swIc(SW_IC.chat)}${c}</span></div>`;
     const swDate = (d) => d ? new Date(d).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
     function setSwTab(t) { swTab = t; renderMyWorks(); }
     async function openStoryEditor(id) { await startEdit(id); setEdTab('index'); }
