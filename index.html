@@ -1810,7 +1810,7 @@ async function reviewPost(id, ok) {
       if (tabName === 'keys') loadKeys();
       if (tabName === 'profile') { if (!viewing && !searchMode && typeof user !== 'undefined' && user) viewing = user.id; renderProfile(); }
       if (tabName === 'messages') { renderMessages(); loadFollowing(); updateBadges(); }
-      if (tabName === 'notes') renderNotes();
+      if (tabName === 'notes') { renderNotes(); readAllNotes(); }
     }
 
     document.getElementById('enter-platform-btn').addEventListener('click', () => {
@@ -2006,6 +2006,13 @@ async function reviewPost(id, ok) {
       if (!ids.length) return;
       jset(NOTE_KEY, jget(NOTE_KEY, []).map((n) => ids.includes(n.id) ? { ...n, read: true } : n));
       cloudMarkRead(ids);
+    }
+    // فتح صفحة الإشعارات يصفّر العداد
+    function readAllNotes() {
+      const ids = myNotes().filter((n) => !n.read).map((n) => n.id);
+      if (!ids.length) return;
+      jset(NOTE_KEY, jget(NOTE_KEY, []).map((n) => ids.includes(n.id) ? { ...n, read: true } : n));
+      cloudMarkRead(ids); updateBadges();
     }
     function updateBadges() {
       document.getElementById('lib-count').textContent = jget(LIB_KEY, []).length;
