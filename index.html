@@ -3024,7 +3024,8 @@
     }
     async function resetByEmail() {
       const { error } = await sb.auth.resetPasswordForEmail(user.email, { redirectTo: location.origin + location.pathname });
-      showToast(error ? error.message : 'أُرسل رابط الاستعادة إلى بريدك');
+      if (error) return showToast('تعذّر الإرسال، حاول بعد قليل');
+      await enterResetCode(user.email);
     }
     async function loadKeys() {
       const box = document.getElementById('keys-box');
@@ -3035,7 +3036,7 @@
       box.innerHTML = `
         <div class="card"><h3>🔑 كلمة مرور حسابك</h3><p>البريد: <strong>${escapeHtml(user.email || '')}</strong></p>
           <p class="st-meta">هي الكلمة الوحيدة التي تحتاجينها داخل أثر: تفتح لوحة المالكة وكل الأعمال. لا يمكن عرضها لأنها محفوظة مشفّرة، لكن يمكنك تغييرها أو استعادتها.</p>
-          <button class="btn" onclick="changeMyPassword()">تغيير كلمة المرور</button> <button class="btn" onclick="resetByEmail()">إرسال رابط الاستعادة لبريدي</button></div>
+          <button class="btn" onclick="changeMyPassword()">تغيير كلمة المرور</button> <button class="btn" onclick="resetByEmail()">إرسال كود الاستعادة لبريدي</button></div>
         <div class="card"><h3>رموز وضع الكاتب</h3><p class="st-meta">لا تحتاجين أي رمز: زر "تفعيل وضع الكاتب" يفتح لك أي عمل مباشرة، وكذلك لكل كاتب في أعماله. عيّني رمزًا فقط إن أردتِ مشاركة النسخ مع شخص آخر. الرمز يظهر مرة واحدة بعد تعيينه.</p>
           ${(w.data || []).map((x) => `<p><strong>${escapeHtml(x.title)}</strong> — ${escapeHtml(x.author)}<br>${lastCode && lastCode.id === x.id ? `الرمز الجديد: <code dir="ltr">${escapeHtml(lastCode.code)}</code> <button class="btn btn-gold" onclick="copyLastCode()">نسخ</button> ` : ''}<button class="btn" onclick="setWorkPass(${jsArg(x.id)})">تعيين رمز جديد</button></p>`).join('') || '<p>لا أعمال منشورة.</p>'}</div>
         <div class="card"><h3>كلمات مرور خارج التطبيق</h3><p class="st-meta">ليست محفوظة هنا، ولا يصح وضعها داخل كود الموقع. احفظيها في مدير كلمات مرور:</p>
@@ -3956,7 +3957,18 @@
       const input = document.getElementById('auth-email'), email = input.value.trim();
       if (!email || !input.checkValidity()) { input.focus(); return showToast('اكتب بريدك في خانة البريد ثم اضغط مرة أخرى'); }
       const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-      showToast(error ? 'تعذّر الإرسال، حاول بعد قليل' : 'إن كان البريد مسجّلًا فسيصلك رابط الاستعادة');
+      if (error) return showToast('تعذّر الإرسال، حاول بعد قليل');
+      await enterResetCode(email);
+    }
+    async function enterResetCode(email) {
+      for (;;) {
+        const typed = (await askBox({ title: 'كود استعادة كلمة المرور', message: 'إن كان البريد مسجّلًا فسيصلك كود. افتحي بريدك (وصندوق Spam) واكتبيه هنا.', value: '', ok: 'تأكيد' }) || '')
+          .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s/g, '');
+        if (!typed) return;
+        const { error } = await sb.auth.verifyOtp({ email, token: typed, type: 'recovery' });
+        if (!error) { document.getElementById('reset-modal').style.display = 'flex'; return; }
+        showToast('الكود غير صحيح أو انتهت صلاحيته');
+      }
     }
     document.getElementById('reset-form').addEventListener('submit', async (e) => {
       e.preventDefault();
