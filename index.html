@@ -1040,6 +1040,10 @@
       </section>
 
       <section id="tab-owner" class="section">
+        <div id="members-card" class="card" style="display:none;text-align:center">
+          <div style="color:var(--text-sub)">👥 عدد أعضاء التطبيق</div>
+          <strong id="members-count" style="font-size:2rem">…</strong>
+        </div>
         <div class="card">
           <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
             <div>
@@ -1568,7 +1572,7 @@
       if (target) target.classList.add('active');
       if (tabName === 'home') renderHome();
       if (tabName === 'writer') renderMyWorks();
-      if (tabName === 'owner') renderOwnerQueue();
+      if (tabName === 'owner') { renderOwnerQueue(); loadMemberCount(); }
       if (tabName === 'mylib') renderMyLib();
       if (tabName === 'auth') updateAuthUI();
       if (tabName === 'status') loadStatuses();
@@ -1907,7 +1911,16 @@
       ownerUnlocked = !!(profile && profile.is_admin);
       adminUnlocked = !!(profile && profile.is_moderator);
       const a = await sb.rpc('admin_id'); adminId = a.data || null;
-      updateAuthUI(); await cloudPull();
+      updateAuthUI(); loadMemberCount(); await cloudPull();
+    }
+    /* عدّاد الأعضاء: للمالكة والأدمن فقط */
+    async function loadMemberCount() {
+      const card = document.getElementById('members-card');
+      card.style.display = sb && canModerate() ? 'block' : 'none';
+      if (!sb || !canModerate()) return;
+      const el = document.getElementById('members-count');
+      const { count, error } = await sb.from('profiles').select('id', { count: 'exact', head: true });
+      el.textContent = error || count === null ? 'تعذّر التحميل' : count.toLocaleString('en-US');
     }
     function ownerLoginCloud() {
       if (!user) { showToast('سجّلي الدخول بحساب المالكة أولًا'); switchTab('auth'); }
