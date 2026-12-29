@@ -1446,7 +1446,7 @@
             <p>بقلم: <strong ${w.userId ? `style="cursor:pointer;text-decoration:underline" onclick="openProfile('${w.userId}')"` : ''}>${escapeHtml(w.author)}</strong>${vb(w.userId)}${w.ageRating && w.ageRating !== 'all' ? ' <span class="badge">+' + w.ageRating + '</span>' : ''}</p>
             <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml((w.excerpt || w.content || '').slice(0, 130))}...</p>
           </div>
-          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <span>♥ ${likeCount(w.id)}</span> <span>👁 ${w.reads || 0}</span></div>
+          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <span>★ ${likeCount(w.id)}</span> <span>👁 ${w.reads || 0}</span></div>
         </div>
       `).join('');
     }
@@ -2940,7 +2940,7 @@
       const side = `<div class="card"><p>${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
         <hr><h4>المتابعون</h4><div class="pf-avs">${followers.slice(0, 7).map((i) => `<a href="#" title="${escapeHtml((info[i] || {}).username || '')}" onclick="event.preventDefault();openProfile('${i}')">${avatarHtml((info[i] || {}).avatar, (info[i] || {}).username, 38)}</a>`).join('') || '<span class="st-meta">لا أحد بعد</span>'}${followers.length > 7 ? `<span class="pf-more" onclick="setProfTab('followers')">+${followers.length - 7}</span>` : ''}</div></div>`;
       const wk = works.length ? works.map((x) => `<div class="pf-work">${x.cover && AV_OK.test(x.cover) ? `<img class="pf-wc" data-story="${x.id}" src="${x.cover}" alt="">` : `<div class="pf-wc" data-story="${x.id}"></div>`}
-        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${x.reads || 0} • ♥ ${likeCount(x.id)} • ☰ ${x.chapters || 1} فصل</div>
+        <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${x.reads || 0} • ★ ${likeCount(x.id)} • ☰ ${x.chapters || 1} فصل</div>
         <p style="font-size:.9rem">${escapeHtml((x.note || '').slice(0, 160))}</p>${stBadge(x)} ${tagsHtml(x)}
         <div><button class="btn btn-gold" onclick="openApprovedWork('${x.id}')">قراءة</button>${mine ? ` <button class="btn" onclick="openAddChapter('${x.id}')">＋ فصل</button> <button class="btn" onclick="startEdit('${x.id}')">تعديل</button>` : ''}</div></div></div>`).join('') : '<p>لا قصص منشورة بعد.</p>';
       const all = getPublishedWorks();
