@@ -1343,6 +1343,220 @@
   </div>
 
   <script>
+/* ===== البوستات ===== */
+const needLogin = () => { if (sb && user) return false; showToast('سجّلي الدخول أولًا'); switchTab('auth'); return true; };
+async function postPeople(ids) {
+  const m = {}; if (!ids.length) return m;
+  const r = await sb.from('profiles').select('id,username,avatar').in('id', [...new Set(ids)]);
+  (r.data || []).forEach((x) => m[x.id] = x); return m;
+}
+const avatarImg = (u = {}) => u.avatar ? `<img class="fb-av" src="${escapeHtml(u.avatar)}" alt="">` : '<span class="fb-av">👤</span>';
+const postHead = (x, u = {}, extra = '', menu = '') => `<div class="fb-head fb-pad">${avatarImg(u)}<div><strong>${escapeHtml(u.username || 'عضو')}</strong>${vb(x.user_id)}${extra}<small>${fmt(x.created_at)}</small></div>${menu}</div>`;
+const postBody = (x) => `${x.body ? `<div class="fb-pad"><p class="fb-text${x.body.length > 90 ? ' clip' : ''}">${escapeHtml(x.body)}</p>${x.body.length > 90 ? `<button class="fb-btn" onclick="this.previousElementSibling.classList.toggle('clip')">المزيد</button>` : ''}</div>` : ''}${x.image ? `<img class="fb-img" src="${escapeHtml(x.image)}" alt="صورة البوست">` : ''}`;
+const openComments = new Set();
+function toggleComments(id) {
+  openComments.has(id) ? openComments.delete(id) : openComments.add(id);
+  document.getElementById('pcb-' + id).hidden = !openComments.has(id);
+}
+async function followFromPost(id) {
+  if (needLogin()) return;
+  const { error } = await sb.from('follows').insert({ follower_id: user.id, followed_id: id });
+  if (error) return showToast(error.message);
+  notify('', `${profile.username} بدأ بمتابعتك`, id, 'profile:' + user.id); loadPosts();
+}
+function shrinkImage(file) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = img.width * k; c.height = img.height * k;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.75));
+    };
+    img.onerror = no; img.src = url;
+  });
+}
+async function sendPost() {
+  if (needLogin()) return;
+  const t = document.getElementById('post-text'), f = document.getElementById('post-file'), btn = document.getElementById('post-send');
+  const body = t.value.trim(), file = f.files[0];
+  if (!body && !file) return showToast('اكتبي نص أو اختاري صورة');
+  btn.disabled = true;
+  try {
+    const image = file ? await shrinkImage(file) : null;
+    const { data, error } = await sb.from('posts').insert({ body, image }).select('status').single();
+    if (error) return showToast('تعذّر الإرسال: ' + error.message);
+    t.value = ''; t.style.height = 'auto'; f.value = ''; document.getElementById('post-picked').textContent = '';
+    if (data.status === 'approved') { showToast('تم نشر البوست'); loadPosts(); }
+    else { notify(OWNER_NAME, `بوست جديد بانتظار المراجعة من ${profile.username}`, adminId, 'tab:owner'); showToast('تم إرسال البوست للمراجعة'); }
+  } catch (e) { showToast('تعذّر قراءة الصورة'); }
+  finally { btn.disabled = false; }
+}
+async function loadPosts() {
+  const box = document.getElementById('posts-feed'), logged = !!(sb && user && profile);
+  document.getElementById('post-composer').hidden = !logged;
+  document.getElementById('post-guest').hidden = logged;
+  if (logged) document.getElementById('post-me').innerHTML = avatarImg(profile);
+  if (!sb) return;
+  const r = await sb.from('posts').select('*').eq('status', 'approved').order('created_at', { ascending: false }).limit(20);
+  if (r.error) { box.innerHTML = '<div class="card">تعذّر تحميل البوستات</div>'; return; }
+  const ids = r.data.map((x) => x.id);
+  const [l, c] = ids.length ? await Promise.all([sb.from('post_likes').select('*').in('post_id', ids), sb.from('post_comments').select('*').in('post_id', ids).order('created_at')]) : [{}, {}];
+  const likesList = l.data || [], coms = c.data || [];
+  const cr = coms.length ? await sb.from('post_comment_reactions').select('*').in('comment_id', coms.map((a) => a.id)) : {};
+  const reacts = cr.data || [];
+  const who = await postPeople([...r.data, ...coms].map((x) => x.user_id));
+  const f = user ? await sb.from('follows').select('followed_id').eq('follower_id', user.id) : {};
+  const followed = new Set((f.data || []).map((a) => a.followed_id));
+  const mayDel = (x) => user && (x.user_id === user.id || canModerate());
+  box.innerHTML = r.data.map((x) => {
+    const pl = likesList.filter((a) => a.post_id === x.id);
+    const one = (a) => {
+      const u = who[a.user_id] || {}, rs = reacts.filter((r) => r.comment_id === a.id);
+      const fl = user && a.user_id !== user.id && !followed.has(a.user_id) ? ` · <button class="fb-btn fb-link" onclick="followFromPost(${jsArg(a.user_id)})">متابعة</button>` : '';
+      postCache['c' + a.id] = a;
+      return `<div class="fb-com" id="com-${a.id}">${avatarImg(u)}<div style="flex:1;min-width:0">
+        <strong>${escapeHtml(u.username || 'عضو')}</strong>${vb(a.user_id)} <small>· ${ago(a.created_at)}</small>${fl}
+        <div class="fb-text">${escapeHtml(a.body)}</div>
+        <div>${rxBtn('c', a.id, rs)}<button class="fb-btn" onclick="replyToPost(${jsArg(x.id)},${jsArg(a.parent_id || a.id)},${jsArg(u.username || '')})">رد</button><button class="fb-btn" onclick="shareComment(${jsArg(a.id)})">مشاركة</button>
+        ${user && a.user_id === user.id ? `<button class="fb-btn" onclick="editCom(${jsArg(a.id)})">تعديل</button>` : ''}${mayDel(a) ? `<button class="fb-btn" onclick="delPost('post_comments',${jsArg(a.id)})">حذف</button>` : ''}${rxSum(rs)}</div></div></div>`;
+    };
+    const pc = coms.filter((a) => a.post_id === x.id);
+    const follow = user && x.user_id !== user.id && !followed.has(x.user_id) ? ` · <button class="fb-btn fb-link" onclick="followFromPost(${jsArg(x.user_id)})">متابعة</button>` : '';
+    const menu = mayDel(x) ? `<details class="fb-menu"><summary aria-label="خيارات">•••</summary>${user && x.user_id === user.id ? `<button class="btn" onclick="editPost(${jsArg(x.id)})">تعديل</button>` : ''}<button class="btn btn-reject" onclick="delPost('posts',${jsArg(x.id)})">حذف</button></details>` : '';
+    postCache[x.id] = x;
+    return `<article class="fb-post" id="post-${x.id}">${postHead(x, who[x.user_id], follow, menu)}${postBody(x)}
+      <div class="fb-pad">
+      ${rxBtn('p', x.id, pl)}${rxSum(pl)}
+      <button class="fb-btn" aria-label="التعليقات" onclick="toggleComments(${jsArg(x.id)})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-5 0-9 3.1-9 7 0 2 1 3.7 2.7 5L5 20l4.3-2.2c.9.2 1.8.2 2.7.2 5 0 9-3.1 9-7s-4-7-9-7z"/></svg> ${shortNum(pc.length)}</button>
+      <div id="pcb-${x.id}" ${openComments.has(x.id) ? '' : 'hidden'}>
+      ${pc.filter((a) => !a.parent_id).map((a) => {
+        const kids = pc.filter((k) => k.parent_id === a.id);
+        return one(a) + (kids.length ? `<details class="fb-replies" data-r="${a.id}" ${openReplies.has(a.id) ? 'open' : ''} ontoggle="this.open?openReplies.add(this.dataset.r):openReplies.delete(this.dataset.r)"><summary>عرض الردود (${kids.length})</summary>${kids.map(one).join('')}</details>` : '');
+      }).join('')}
+      <input id="pc-${x.id}" maxlength="1000" placeholder="اكتبي تعليق..."> <button class="btn" onclick="commentPost(${jsArg(x.id)})">إرسال</button></div></div></article>`;
+  }).join('') || '<div class="card">لسه مفيش بوستات</div>';
+}
+const postCache = {};
+function editPost(id) {
+  const x = postCache[id], card = document.getElementById('post-' + id);
+  if (!x || !card || card.querySelector('.fb-edit')) return;
+  card.querySelector('.fb-menu').open = false;
+  card.insertAdjacentHTML('afterbegin', `<div class="fb-edit fb-pad">
+    <textarea rows="4" maxlength="3000" style="width:100%" aria-label="تعديل النص">${escapeHtml(x.body)}</textarea>
+    <label>${x.image ? 'تغيير الصورة' : 'إضافة صورة'}: <input type="file" accept="image/*"></label>
+    ${x.image ? '<label><input type="checkbox"> حذف الصورة</label>' : ''}
+    <div><button class="btn btn-gold" onclick="saveEdit(${jsArg(id)},this)">حفظ</button> <button class="btn" onclick="this.closest('.fb-edit').remove()">إلغاء</button></div></div>`);
+}
+async function saveEdit(id, btn) {
+  if (needLogin()) return;
+  const form = btn.closest('.fb-edit'), x = postCache[id];
+  const body = form.querySelector('textarea').value.trim(), file = form.querySelector('input[type=file]').files[0];
+  const remove = !!(form.querySelector('input[type=checkbox]') || {}).checked;
+  if (!body && !file && (!x.image || remove)) return showToast('البوست لازم يكون فيه نص أو صورة');
+  btn.disabled = true;
+  try {
+    const image = file ? await shrinkImage(file) : null;
+    const { data, error } = await sb.rpc('edit_post', { p_id: id, p_body: body, p_image: image, p_remove: remove });
+    if (error) return showToast('تعذّر التعديل: ' + error.message);
+    if (data === 'pending') { notify(OWNER_NAME, `${profile.username} عدّل بوست وينتظر المراجعة`, adminId, 'tab:owner'); showToast('تم إرسال التعديل للمراجعة'); }
+    else showToast('تم تعديل البوست');
+    loadPosts();
+  } catch (e) { showToast('تعذّر قراءة الصورة'); }
+  finally { btn.disabled = false; }
+}
+const REACTS = { '👍': 'أعجبني', '❤️': 'أحببته', '😂': 'هاها' }, openReplies = new Set();
+const rxBtn = (kind, id, list) => {
+  const m = (user && list.find((r) => r.user_id === user.id) || {}).emoji || '';
+  return `<button class="fb-btn rx${m ? ' on' : ''}" data-kind="${kind}" data-id="${id}" data-mine="${m}" title="اضغطي مطولًا لاختيار ريأكت">${m ? m + ' ' + REACTS[m] : '👍 أعجبني'}</button>`;
+};
+const rxSum = (list) => list.length ? `<span class="fb-sum">${[...new Set(list.map((r) => r.emoji))].join('')} ${shortNum(list.length)}</span>` : '';
+const ago = (d) => {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(d)) / 60000));
+  return m < 1 ? 'الآن' : m < 60 ? m + ' د' : m < 1440 ? Math.floor(m / 60) + ' س' : Math.floor(m / 1440) + ' ي';
+};
+async function postReact(kind, id, emoji, mine) {
+  if (needLogin()) return;
+  const [table, col] = kind === 'p' ? ['post_likes', 'post_id'] : ['post_comment_reactions', 'comment_id'];
+  let { error } = mine ? await sb.from(table).delete().eq(col, id).eq('user_id', user.id) : {};
+  if (!error && emoji !== mine) ({ error } = await sb.from(table).insert({ [col]: id, emoji }));
+  if (error) showToast(error.message); loadPosts();
+}
+let rxTimer, rxLong = false;
+function rxPicker(b) {
+  document.querySelectorAll('.rx-pick').forEach((e) => e.remove());
+  const d = document.createElement('span'); d.className = 'rx-pick';
+  Object.entries(REACTS).forEach(([e, n]) => {
+    const o = document.createElement('button'); o.type = 'button'; o.textContent = e; o.title = n; o.setAttribute('aria-label', n);
+    o.onclick = () => { d.remove(); if (e !== b.dataset.mine) postReact(b.dataset.kind, b.dataset.id, e, b.dataset.mine); };
+    d.appendChild(o);
+  });
+  b.before(d);
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.rx-pick')) document.querySelectorAll('.rx-pick').forEach((x) => x.remove());
+  const b = e.target.closest('.rx'); rxLong = false;
+  if (b) rxTimer = setTimeout(() => { rxLong = true; rxPicker(b); }, 450);
+});
+['pointerup', 'pointercancel', 'scroll'].forEach((n) => document.addEventListener(n, () => clearTimeout(rxTimer), true));
+document.addEventListener('contextmenu', (e) => { const b = e.target.closest('.rx'); if (b) { e.preventDefault(); clearTimeout(rxTimer); rxLong = true; rxPicker(b); } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.rx'); if (!b) return;
+  if (rxLong) { rxLong = false; return; }
+  postReact(b.dataset.kind, b.dataset.id, b.dataset.mine || '👍', b.dataset.mine);
+});
+function replyToPost(postId, parentId, name) {
+  if (needLogin()) return;
+  const i = document.getElementById('pc-' + postId);
+  i.dataset.parent = parentId; i.placeholder = 'رد على ' + name; i.focus();
+}
+async function shareComment(id) {
+  const text = postCache['c' + id].body;
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); showToast('تم نسخ التعليق'); }
+  } catch (e) { if (e.name !== 'AbortError') showToast('تعذّرت المشاركة'); }
+}
+function editCom(id) {
+  const el = document.getElementById('com-' + id).querySelector('.fb-text');
+  if (el.querySelector('input')) return;
+  el.innerHTML = `<input maxlength="1000" aria-label="تعديل التعليق" value="${escapeHtml(postCache['c' + id].body)}"> <button class="btn" onclick="saveCom(${jsArg(id)},this)">حفظ</button> <button class="btn" onclick="loadPosts()">إلغاء</button>`;
+}
+async function saveCom(id, btn) {
+  const body = btn.parentElement.querySelector('input').value.trim(); if (!body) return;
+  const { error } = await sb.from('post_comments').update({ body }).eq('id', id);
+  if (error) return showToast(error.message); loadPosts();
+}
+async function commentPost(id) {
+  if (needLogin()) return;
+  const body = document.getElementById('pc-' + id).value.trim(); if (!body) return;
+  const box = document.getElementById('pc-' + id), parent_id = box.dataset.parent || null;
+  const { error } = await sb.from('post_comments').insert({ post_id: id, body, parent_id });
+  if (!error && parent_id) openReplies.add(parent_id);
+  if (error) return showToast(error.message); loadPosts();
+}
+async function delPost(table, id) {
+  if (!confirm('تأكيد الحذف؟')) return;
+  const { error } = await sb.from(table).delete().eq('id', id);
+  if (error) showToast(error.message); loadPosts();
+}
+async function loadPostQueue() {
+  const box = document.getElementById('posts-queue'); box.innerHTML = '';
+  if (!sb || !canModerate()) return;
+  const r = await sb.from('posts').select('*').eq('status', 'pending').order('created_at');
+  if (r.error) { box.innerHTML = '<div class="card">تعذّر تحميل البوستات المعلّقة</div>'; return; }
+  const who = await postPeople(r.data.map((x) => x.user_id));
+  if (r.data.length) box.innerHTML = `<h3>بوستات بانتظار المراجعة (${r.data.length})</h3>` + r.data.map((x) => `<div class="fb-post">${postHead(x, who[x.user_id])}${postBody(x)}<div><button class="btn btn-gold" onclick="reviewPost(${jsArg(x.id)},true)">موافقة</button> <button class="btn btn-reject" onclick="reviewPost(${jsArg(x.id)},false)">رفض</button></div></div>`).join('');
+}
+async function reviewPost(id, ok) {
+  const reason = (prompt(ok ? 'سبب قبول البوست:' : 'سبب رفض البوست:') || '').trim();
+  if (!reason) return showToast('يجب كتابة سبب القرار.');
+  const { error } = await sb.rpc('review_post', { p_id: id, p_ok: ok, p_reason: reason.slice(0, 500) });
+  showToast(error ? error.message : 'تم تسجيل القرار وإبلاغ المالكة.');
+  await cloudPull(); loadPostQueue();
+}
+</script>
+  <script>
     const PUBLISHED_KEY = 'athar_published_works_v5';
     const PENDING_KEY = 'athar_pending_works_v5';
     const DISPLAY_MODE_KEY = 'athar_display_mode_v1';
@@ -1866,7 +2080,7 @@
     async function cloudDelete(id) { if (sb) { await sb.from('works').delete().eq('id', id); updateReviewBadge(); } }
     async function cloudInsert(table, row) { if (sb) await sb.from(table).insert(row); }
     async function cloudMarkRead(ids) { if (sb && ids.length) await sb.from('notifications').update({ read: true }).in('id', ids); }
-    let user = null, profile = null, adminId = null, signupMode = false;
+    let user = null, profile = null, adminId = null, signupMode = false, authReady = false;
     async function cloudLib(id, on) {
       if (!sb || !user) return;
       if (on) await sb.from('library').insert({ user_id: user.id, work_id: id });
@@ -1911,7 +2125,8 @@
       const logged = !!(sb && user && profile);
       nav.title = logged ? profile.username : 'دخول / تسجيل'; nav.setAttribute('aria-label', nav.title);
       nav.innerHTML = logged && profile.avatar && AV_OK.test(profile.avatar) ? `<img src="${profile.avatar}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover">` : ICON_ACCOUNT;
-      document.getElementById('auth-out').style.display = logged ? 'none' : 'block';
+      const waiting = !authReady && Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k));
+      document.getElementById('auth-out').style.display = logged || user || waiting ? 'none' : 'block';
       document.getElementById('auth-in').style.display = logged ? 'block' : 'none';
       if (logged) document.getElementById('auth-hello').textContent = `مرحباً ${profile.username}` + (ownerUnlocked ? ' (مالكة المنصة)' : adminUnlocked ? ' (أدمن)' : '') + (profile.banned ? ' (محظور من النشر)' : '');
       document.getElementById('auth-avatar').innerHTML = logged ? avatarHtml(profile.avatar, profile.username, 70) : '';
@@ -1923,13 +2138,25 @@
       if (ai && sb) { ai.value = logged ? profile.username : ''; ai.readOnly = logged; }
       const rn = document.getElementById('rename-me'); if (rn && sb) rn.style.display = 'none';
     }
+    // لو الجلسة اتجددت متأخر (نت ضعيف) نرجّع الحساب من غير تسجيل دخول جديد
+    if (sb) sb.auth.onAuthStateChange((ev, session) => { if (ev === 'TOKEN_REFRESHED' && session && (!user || !profile)) setTimeout(loadUser, 0); });
     async function loadUser() {
       if (!sb) return;
       const { data } = await sb.auth.getSession();
+      authReady = true;
       user = data.session ? data.session.user : null; profile = null;
       if (user) {
-        const r = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+        let r;
+        for (let i = 0; i < 3; i++) {
+          r = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+          if (!r.error) break;
+          await new Promise((ok) => setTimeout(ok, 1000 * (i + 1)));
+        }
+        // لو النت وقع أثناء تحميل الحساب: نستخدم آخر نسخة محفوظة بدل ما نطلب تسجيل الدخول
         profile = r.data;
+        const cached = JSON.parse(localStorage.getItem('athar_profile_v1') || 'null');
+        if (profile) { try { const { banner, ...keep } = profile; localStorage.setItem('athar_profile_v1', JSON.stringify(keep)); } catch (e) {} }
+        else if (r.error && cached && cached.id === user.id) profile = cached;
         if (profile) localStorage.setItem(ME_KEY, profile.username);
       }
       ownerUnlocked = !!(profile && profile.is_admin);
@@ -4165,219 +4392,6 @@
 .fb-sum{margin-inline-start:6px;color:var(--text-sub)}
 .fb-menu{margin-inline-start:auto}.fb-menu summary{list-style:none;cursor:pointer;padding:4px 10px}
 </style>
-<script>
-/* ===== البوستات ===== */
-const needLogin = () => { if (sb && user) return false; showToast('سجّلي الدخول أولًا'); switchTab('auth'); return true; };
-async function postPeople(ids) {
-  const m = {}; if (!ids.length) return m;
-  const r = await sb.from('profiles').select('id,username,avatar').in('id', [...new Set(ids)]);
-  (r.data || []).forEach((x) => m[x.id] = x); return m;
-}
-const avatarImg = (u = {}) => u.avatar ? `<img class="fb-av" src="${escapeHtml(u.avatar)}" alt="">` : '<span class="fb-av">👤</span>';
-const postHead = (x, u = {}, extra = '', menu = '') => `<div class="fb-head fb-pad">${avatarImg(u)}<div><strong>${escapeHtml(u.username || 'عضو')}</strong>${vb(x.user_id)}${extra}<small>${fmt(x.created_at)}</small></div>${menu}</div>`;
-const postBody = (x) => `${x.body ? `<div class="fb-pad"><p class="fb-text${x.body.length > 90 ? ' clip' : ''}">${escapeHtml(x.body)}</p>${x.body.length > 90 ? `<button class="fb-btn" onclick="this.previousElementSibling.classList.toggle('clip')">المزيد</button>` : ''}</div>` : ''}${x.image ? `<img class="fb-img" src="${escapeHtml(x.image)}" alt="صورة البوست">` : ''}`;
-const openComments = new Set();
-function toggleComments(id) {
-  openComments.has(id) ? openComments.delete(id) : openComments.add(id);
-  document.getElementById('pcb-' + id).hidden = !openComments.has(id);
-}
-async function followFromPost(id) {
-  if (needLogin()) return;
-  const { error } = await sb.from('follows').insert({ follower_id: user.id, followed_id: id });
-  if (error) return showToast(error.message);
-  notify('', `${profile.username} بدأ بمتابعتك`, id, 'profile:' + user.id); loadPosts();
-}
-function shrinkImage(file) {
-  return new Promise((ok, no) => {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-      c.width = img.width * k; c.height = img.height * k;
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.75));
-    };
-    img.onerror = no; img.src = url;
-  });
-}
-async function sendPost() {
-  if (needLogin()) return;
-  const t = document.getElementById('post-text'), f = document.getElementById('post-file'), btn = document.getElementById('post-send');
-  const body = t.value.trim(), file = f.files[0];
-  if (!body && !file) return showToast('اكتبي نص أو اختاري صورة');
-  btn.disabled = true;
-  try {
-    const image = file ? await shrinkImage(file) : null;
-    const { data, error } = await sb.from('posts').insert({ body, image }).select('status').single();
-    if (error) return showToast('تعذّر الإرسال: ' + error.message);
-    t.value = ''; t.style.height = 'auto'; f.value = ''; document.getElementById('post-picked').textContent = '';
-    if (data.status === 'approved') { showToast('تم نشر البوست'); loadPosts(); }
-    else { notify(OWNER_NAME, `بوست جديد بانتظار المراجعة من ${profile.username}`, adminId, 'tab:owner'); showToast('تم إرسال البوست للمراجعة'); }
-  } catch (e) { showToast('تعذّر قراءة الصورة'); }
-  finally { btn.disabled = false; }
-}
-async function loadPosts() {
-  const box = document.getElementById('posts-feed'), logged = !!(sb && user && profile);
-  document.getElementById('post-composer').hidden = !logged;
-  document.getElementById('post-guest').hidden = logged;
-  if (logged) document.getElementById('post-me').innerHTML = avatarImg(profile);
-  if (!sb) return;
-  const r = await sb.from('posts').select('*').eq('status', 'approved').order('created_at', { ascending: false }).limit(20);
-  if (r.error) { box.innerHTML = '<div class="card">تعذّر تحميل البوستات</div>'; return; }
-  const ids = r.data.map((x) => x.id);
-  const [l, c] = ids.length ? await Promise.all([sb.from('post_likes').select('*').in('post_id', ids), sb.from('post_comments').select('*').in('post_id', ids).order('created_at')]) : [{}, {}];
-  const likesList = l.data || [], coms = c.data || [];
-  const cr = coms.length ? await sb.from('post_comment_reactions').select('*').in('comment_id', coms.map((a) => a.id)) : {};
-  const reacts = cr.data || [];
-  const who = await postPeople([...r.data, ...coms].map((x) => x.user_id));
-  const f = user ? await sb.from('follows').select('followed_id').eq('follower_id', user.id) : {};
-  const followed = new Set((f.data || []).map((a) => a.followed_id));
-  const mayDel = (x) => user && (x.user_id === user.id || canModerate());
-  box.innerHTML = r.data.map((x) => {
-    const pl = likesList.filter((a) => a.post_id === x.id);
-    const one = (a) => {
-      const u = who[a.user_id] || {}, rs = reacts.filter((r) => r.comment_id === a.id);
-      const fl = user && a.user_id !== user.id && !followed.has(a.user_id) ? ` · <button class="fb-btn fb-link" onclick="followFromPost(${jsArg(a.user_id)})">متابعة</button>` : '';
-      postCache['c' + a.id] = a;
-      return `<div class="fb-com" id="com-${a.id}">${avatarImg(u)}<div style="flex:1;min-width:0">
-        <strong>${escapeHtml(u.username || 'عضو')}</strong>${vb(a.user_id)} <small>· ${ago(a.created_at)}</small>${fl}
-        <div class="fb-text">${escapeHtml(a.body)}</div>
-        <div>${rxBtn('c', a.id, rs)}<button class="fb-btn" onclick="replyToPost(${jsArg(x.id)},${jsArg(a.parent_id || a.id)},${jsArg(u.username || '')})">رد</button><button class="fb-btn" onclick="shareComment(${jsArg(a.id)})">مشاركة</button>
-        ${user && a.user_id === user.id ? `<button class="fb-btn" onclick="editCom(${jsArg(a.id)})">تعديل</button>` : ''}${mayDel(a) ? `<button class="fb-btn" onclick="delPost('post_comments',${jsArg(a.id)})">حذف</button>` : ''}${rxSum(rs)}</div></div></div>`;
-    };
-    const pc = coms.filter((a) => a.post_id === x.id);
-    const follow = user && x.user_id !== user.id && !followed.has(x.user_id) ? ` · <button class="fb-btn fb-link" onclick="followFromPost(${jsArg(x.user_id)})">متابعة</button>` : '';
-    const menu = mayDel(x) ? `<details class="fb-menu"><summary aria-label="خيارات">•••</summary>${user && x.user_id === user.id ? `<button class="btn" onclick="editPost(${jsArg(x.id)})">تعديل</button>` : ''}<button class="btn btn-reject" onclick="delPost('posts',${jsArg(x.id)})">حذف</button></details>` : '';
-    postCache[x.id] = x;
-    return `<article class="fb-post" id="post-${x.id}">${postHead(x, who[x.user_id], follow, menu)}${postBody(x)}
-      <div class="fb-pad">
-      ${rxBtn('p', x.id, pl)}${rxSum(pl)}
-      <button class="fb-btn" aria-label="التعليقات" onclick="toggleComments(${jsArg(x.id)})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-5 0-9 3.1-9 7 0 2 1 3.7 2.7 5L5 20l4.3-2.2c.9.2 1.8.2 2.7.2 5 0 9-3.1 9-7s-4-7-9-7z"/></svg> ${shortNum(pc.length)}</button>
-      <div id="pcb-${x.id}" ${openComments.has(x.id) ? '' : 'hidden'}>
-      ${pc.filter((a) => !a.parent_id).map((a) => {
-        const kids = pc.filter((k) => k.parent_id === a.id);
-        return one(a) + (kids.length ? `<details class="fb-replies" data-r="${a.id}" ${openReplies.has(a.id) ? 'open' : ''} ontoggle="this.open?openReplies.add(this.dataset.r):openReplies.delete(this.dataset.r)"><summary>عرض الردود (${kids.length})</summary>${kids.map(one).join('')}</details>` : '');
-      }).join('')}
-      <input id="pc-${x.id}" maxlength="1000" placeholder="اكتبي تعليق..."> <button class="btn" onclick="commentPost(${jsArg(x.id)})">إرسال</button></div></div></article>`;
-  }).join('') || '<div class="card">لسه مفيش بوستات</div>';
-}
-const postCache = {};
-function editPost(id) {
-  const x = postCache[id], card = document.getElementById('post-' + id);
-  if (!x || !card || card.querySelector('.fb-edit')) return;
-  card.querySelector('.fb-menu').open = false;
-  card.insertAdjacentHTML('afterbegin', `<div class="fb-edit fb-pad">
-    <textarea rows="4" maxlength="3000" style="width:100%" aria-label="تعديل النص">${escapeHtml(x.body)}</textarea>
-    <label>${x.image ? 'تغيير الصورة' : 'إضافة صورة'}: <input type="file" accept="image/*"></label>
-    ${x.image ? '<label><input type="checkbox"> حذف الصورة</label>' : ''}
-    <div><button class="btn btn-gold" onclick="saveEdit(${jsArg(id)},this)">حفظ</button> <button class="btn" onclick="this.closest('.fb-edit').remove()">إلغاء</button></div></div>`);
-}
-async function saveEdit(id, btn) {
-  if (needLogin()) return;
-  const form = btn.closest('.fb-edit'), x = postCache[id];
-  const body = form.querySelector('textarea').value.trim(), file = form.querySelector('input[type=file]').files[0];
-  const remove = !!(form.querySelector('input[type=checkbox]') || {}).checked;
-  if (!body && !file && (!x.image || remove)) return showToast('البوست لازم يكون فيه نص أو صورة');
-  btn.disabled = true;
-  try {
-    const image = file ? await shrinkImage(file) : null;
-    const { data, error } = await sb.rpc('edit_post', { p_id: id, p_body: body, p_image: image, p_remove: remove });
-    if (error) return showToast('تعذّر التعديل: ' + error.message);
-    if (data === 'pending') { notify(OWNER_NAME, `${profile.username} عدّل بوست وينتظر المراجعة`, adminId, 'tab:owner'); showToast('تم إرسال التعديل للمراجعة'); }
-    else showToast('تم تعديل البوست');
-    loadPosts();
-  } catch (e) { showToast('تعذّر قراءة الصورة'); }
-  finally { btn.disabled = false; }
-}
-const REACTS = { '👍': 'أعجبني', '❤️': 'أحببته', '😂': 'هاها' }, openReplies = new Set();
-const rxBtn = (kind, id, list) => {
-  const m = (user && list.find((r) => r.user_id === user.id) || {}).emoji || '';
-  return `<button class="fb-btn rx${m ? ' on' : ''}" data-kind="${kind}" data-id="${id}" data-mine="${m}" title="اضغطي مطولًا لاختيار ريأكت">${m ? m + ' ' + REACTS[m] : '👍 أعجبني'}</button>`;
-};
-const rxSum = (list) => list.length ? `<span class="fb-sum">${[...new Set(list.map((r) => r.emoji))].join('')} ${shortNum(list.length)}</span>` : '';
-const ago = (d) => {
-  const m = Math.max(0, Math.floor((Date.now() - new Date(d)) / 60000));
-  return m < 1 ? 'الآن' : m < 60 ? m + ' د' : m < 1440 ? Math.floor(m / 60) + ' س' : Math.floor(m / 1440) + ' ي';
-};
-async function postReact(kind, id, emoji, mine) {
-  if (needLogin()) return;
-  const [table, col] = kind === 'p' ? ['post_likes', 'post_id'] : ['post_comment_reactions', 'comment_id'];
-  let { error } = mine ? await sb.from(table).delete().eq(col, id).eq('user_id', user.id) : {};
-  if (!error && emoji !== mine) ({ error } = await sb.from(table).insert({ [col]: id, emoji }));
-  if (error) showToast(error.message); loadPosts();
-}
-let rxTimer, rxLong = false;
-function rxPicker(b) {
-  document.querySelectorAll('.rx-pick').forEach((e) => e.remove());
-  const d = document.createElement('span'); d.className = 'rx-pick';
-  Object.entries(REACTS).forEach(([e, n]) => {
-    const o = document.createElement('button'); o.type = 'button'; o.textContent = e; o.title = n; o.setAttribute('aria-label', n);
-    o.onclick = () => { d.remove(); if (e !== b.dataset.mine) postReact(b.dataset.kind, b.dataset.id, e, b.dataset.mine); };
-    d.appendChild(o);
-  });
-  b.before(d);
-}
-document.addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('.rx-pick')) document.querySelectorAll('.rx-pick').forEach((x) => x.remove());
-  const b = e.target.closest('.rx'); rxLong = false;
-  if (b) rxTimer = setTimeout(() => { rxLong = true; rxPicker(b); }, 450);
-});
-['pointerup', 'pointercancel', 'scroll'].forEach((n) => document.addEventListener(n, () => clearTimeout(rxTimer), true));
-document.addEventListener('contextmenu', (e) => { const b = e.target.closest('.rx'); if (b) { e.preventDefault(); clearTimeout(rxTimer); rxLong = true; rxPicker(b); } });
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('.rx'); if (!b) return;
-  if (rxLong) { rxLong = false; return; }
-  postReact(b.dataset.kind, b.dataset.id, b.dataset.mine || '👍', b.dataset.mine);
-});
-function replyToPost(postId, parentId, name) {
-  if (needLogin()) return;
-  const i = document.getElementById('pc-' + postId);
-  i.dataset.parent = parentId; i.placeholder = 'رد على ' + name; i.focus();
-}
-async function shareComment(id) {
-  const text = postCache['c' + id].body;
-  try {
-    if (navigator.share) await navigator.share({ text });
-    else { await navigator.clipboard.writeText(text); showToast('تم نسخ التعليق'); }
-  } catch (e) { if (e.name !== 'AbortError') showToast('تعذّرت المشاركة'); }
-}
-function editCom(id) {
-  const el = document.getElementById('com-' + id).querySelector('.fb-text');
-  if (el.querySelector('input')) return;
-  el.innerHTML = `<input maxlength="1000" aria-label="تعديل التعليق" value="${escapeHtml(postCache['c' + id].body)}"> <button class="btn" onclick="saveCom(${jsArg(id)},this)">حفظ</button> <button class="btn" onclick="loadPosts()">إلغاء</button>`;
-}
-async function saveCom(id, btn) {
-  const body = btn.parentElement.querySelector('input').value.trim(); if (!body) return;
-  const { error } = await sb.from('post_comments').update({ body }).eq('id', id);
-  if (error) return showToast(error.message); loadPosts();
-}
-async function commentPost(id) {
-  if (needLogin()) return;
-  const body = document.getElementById('pc-' + id).value.trim(); if (!body) return;
-  const box = document.getElementById('pc-' + id), parent_id = box.dataset.parent || null;
-  const { error } = await sb.from('post_comments').insert({ post_id: id, body, parent_id });
-  if (!error && parent_id) openReplies.add(parent_id);
-  if (error) return showToast(error.message); loadPosts();
-}
-async function delPost(table, id) {
-  if (!confirm('تأكيد الحذف؟')) return;
-  const { error } = await sb.from(table).delete().eq('id', id);
-  if (error) showToast(error.message); loadPosts();
-}
-async function loadPostQueue() {
-  const box = document.getElementById('posts-queue'); box.innerHTML = '';
-  if (!sb || !canModerate()) return;
-  const r = await sb.from('posts').select('*').eq('status', 'pending').order('created_at');
-  if (r.error) { box.innerHTML = '<div class="card">تعذّر تحميل البوستات المعلّقة</div>'; return; }
-  const who = await postPeople(r.data.map((x) => x.user_id));
-  if (r.data.length) box.innerHTML = `<h3>بوستات بانتظار المراجعة (${r.data.length})</h3>` + r.data.map((x) => `<div class="fb-post">${postHead(x, who[x.user_id])}${postBody(x)}<div><button class="btn btn-gold" onclick="reviewPost(${jsArg(x.id)},true)">موافقة</button> <button class="btn btn-reject" onclick="reviewPost(${jsArg(x.id)},false)">رفض</button></div></div>`).join('');
-}
-async function reviewPost(id, ok) {
-  const reason = (prompt(ok ? 'سبب قبول البوست:' : 'سبب رفض البوست:') || '').trim();
-  if (!reason) return showToast('يجب كتابة سبب القرار.');
-  const { error } = await sb.rpc('review_post', { p_id: id, p_ok: ok, p_reason: reason.slice(0, 500) });
-  showToast(error ? error.message : 'تم تسجيل القرار وإبلاغ المالكة.');
-  await cloudPull(); loadPostQueue();
-}
-</script>
+
 </body>
 </html>
