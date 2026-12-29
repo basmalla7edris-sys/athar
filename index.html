@@ -1068,6 +1068,9 @@
             <div>
               <h2 id="reader-title" style="margin-bottom: 2px;">اختر أو اختاري رواية أو فصلاً للقراءة</h2>
               <h3 id="reader-chtitle" style="margin:6px 0 0;color:var(--text-sub)"></h3>
+              <div id="reader-stats" style="display:none;flex-wrap:wrap;gap:22px;align-items:center;justify-content:center;margin:10px 0;color:var(--text-sub);font-size:.9rem">
+                <span id="rs-reads" title="القراءات"></span><span id="rs-votes" title="الأصوات"></span><span id="rs-comments" title="التعليقات"></span>
+              </div>
               <p id="reader-meta"></p>
               <button type="button" id="ch-menu" style="display:none" onclick="toggleChList()" aria-label="قائمة الفصول" title="قائمة الفصول">☰</button>
             </div>
@@ -2219,11 +2222,25 @@
     const likeCount = (id) => likes[id] || 0;
     const teddy = (id) => `<span class="teddy${myLikes.has(id) ? '' : ' off'}">🧸</span>`;
     const chKey = (id, ch) => id + ':' + ch;
+    /* عدادات الفصل تحت العنوان */
+    const rsIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" style="width:17px;height:17px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8">${d}</svg>`;
+    async function loadReaderStats() {
+      const box = document.getElementById('reader-stats'); if (!box || !sb || !currentWorkId) return;
+      const wid = currentWorkId, ch = readerIdx;
+      const [cr, cm] = await Promise.all([
+        sb.from('chapter_reads').select('*').eq('work_id', wid).eq('chapter', ch),
+        sb.from('comments').select('id', { count: 'exact', head: true }).eq('work_id', wid).eq('chapter', ch)]);
+      if (wid !== currentWorkId || ch !== readerIdx) return;
+      document.getElementById('rs-reads').innerHTML = `${rsIc(SW_IC.eye)} ${shortNum(cr.data && cr.data[0] && cr.data[0].reads)}`;
+      document.getElementById('rs-comments').innerHTML = `${rsIc('<path d="M12 4c-5 0-9 3.1-9 7 0 2 1 3.7 2.7 5L5 20l4.3-2.2c.9.2 1.8.2 2.7.2 5 0 9-3.1 9-7s-4-7-9-7z"/>')} ${shortNum(cm.count)}`;
+      box.style.display = 'flex';
+    }
     function refreshReaderLike() {
       const b = document.getElementById('reader-like'); if (!b || !currentWorkId) return;
       const k = chKey(currentWorkId, readerIdx);
       b.innerHTML = `<span class="teddy${myChLikes.has(k) ? '' : ' off'}">🧸</span> ${shortNum(chLikes[k])}`;
       b.setAttribute('aria-pressed', myChLikes.has(k));
+      document.getElementById('rs-votes').innerHTML = `<span class="teddy${myChLikes.has(k) ? '' : ' off'}">🧸</span> ${shortNum(chLikes[k])}`;
     }
     async function loadLikes() {
       const rows = [];
@@ -2330,7 +2347,7 @@
     /* إحصائيات الكاتب */
     function bumpChapter(id, ch) {
       if (!sb) return;
-      sb.rpc('bump_chapter', { wid: id, ch }).then(({ error }) => { if (error) console.warn('bump_chapter', error.message); });
+      sb.rpc('bump_chapter', { wid: id, ch }).then(({ error }) => { if (error) console.warn('bump_chapter', error.message); loadReaderStats(); });
     }
     async function loadMyStats() {
       const box = document.getElementById('my-stats'); if (!box) return;
@@ -2446,9 +2463,9 @@
       if (error) return showToast(error.message);
       const w = getPublishedWorks().find((n) => n.id === currentWorkId);
       if (w && w.userId && w.userId !== user.id) notify('', `${profile.username} علّق على فقرة في «${w.title}»`, w.userId, 'work:' + w.id);
-      loadParaComments();
+      loadParaComments(); loadReaderStats();
     }
-    async function delParaComment(id) { await sb.from('comments').delete().eq('id', id); loadParaComments(); }
+    async function delParaComment(id) { await sb.from('comments').delete().eq('id', id); loadParaComments(); loadReaderStats(); }
     /* ===== أعمالي + إضافة فصل ===== */
     let acId = null, acCount = 0;
     document.getElementById('ac-cancel').addEventListener('click', () => { document.getElementById('chapter-modal').style.display = 'none'; acDraftId = null; });
@@ -3826,6 +3843,7 @@
       return rows.filter((x) => !x.parent_id).map((r) => one(r, r.id) + rows.filter((x) => x.parent_id === r.id).map((x) => one(x, r.id)).join('')).join('');
     }
     async function loadComments() {
+      loadReaderStats();
       const box = document.getElementById('comments-list');
       if (!sb || !currentWorkId) { box.innerHTML = ''; return; }
       const wid = currentWorkId, ch = readerIdx;
