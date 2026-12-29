@@ -559,6 +559,12 @@
     #chat-body .wa-msg.loved { margin-bottom: 16px; }
     #chat-body .wa-msg { touch-action: manipulation; }
     .wa-heart { position: absolute; bottom: -16px; inset-inline-end: 12px; border: 2px solid #0b141a; border-radius: 999px; background: #202c33; color: #e9edef; font-size: .85rem; line-height: 1; padding: 4px 7px; cursor: pointer; z-index: 1; }
+    .wa-react { display: none; position: absolute; bottom: calc(100% + 6px); direction: ltr; width: max-content; max-width: calc(100vw - 24px); align-items: center; gap: 2px; padding: 6px 8px; border-radius: 999px; background: #1f272a; box-shadow: 0 4px 18px rgba(0,0,0,.55); z-index: 5; }
+    .wa-react.on { display: flex; }
+    #chat-body .wa-msg.me .wa-react { right: 0; } #chat-body .wa-msg:not(.me) .wa-react { left: 0; }
+    #chat-body .wa-react button { width: min(38px, 10.5vw); height: 38px; border: 0; border-radius: 50%; background: none; font-size: 1.45rem; line-height: 1; padding: 0; cursor: pointer; color: #e9edef; }
+    #chat-body .wa-react button.sel { background: #3b4a54; } #chat-body .wa-react button.more { background: #6b7377; font-size: 1.2rem; width: 32px; height: 32px; }
+    #chat-body { padding-top: 58px; }
     /* تثبيت الألوان على كل الأجهزة: نخبر المتصفح بنوع كل وضع حتى لا يعدّله */
     :root { color-scheme: dark; }
     :root.light-mode { color-scheme: only light; }
@@ -3594,17 +3600,18 @@
       let day = '';
       const html = list.map((m) => { const me = m.fromId === user.id, id = safeId(m.id), p = splitMsg(m.text), img = chatImg(p.body);
         const link = (fn, t) => `<a href="#" class="st-meta" onclick="event.preventDefault();event.stopPropagation();${fn}">${t}</a>`;
-        const actions = link(`toggleHeart('${id}')`, '❤️') + link(`setReply('${id}')`, 'رد') + (me ? (img ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ'));
+        const actions = link(`setReply('${id}')`, 'رد') + (me ? (img ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ'));
         const label = dayLabel(m.at), sep = label !== day ? `<div class="wa-day">${day = label}</div>` : '';
         let quote = p.status ? statusQuote(p.status, me) : '';
         if (p.reply) { const o = list.find((x) => safeId(x.id) === p.reply);
           quote = `<div class="wa-quote${o && o.fromId === user.id ? ' mine' : ''}" data-q="${p.reply}"><b>${o ? (o.fromId === user.id ? 'You' : escapeHtml(chatName)) : ''}</b><span dir="auto">${o ? escapeHtml(msgPreview(o.text)) : 'رسالة محذوفة'}</span></div>`; }
         const time = new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
-        const who = hearts[id] || [], heart = who.length ? `<button type="button" class="wa-heart" aria-label="تفاعل بالقلب" onclick="event.stopPropagation();toggleHeart('${id}')">❤️${who.length > 1 ? ' ' + who.length : ''}</button>` : '';
-        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${heart}${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
+        const who = hearts[id] || [], heart = who.length ? `<button type="button" class="wa-heart" aria-label="التفاعلات" onclick="event.stopPropagation();react('${id}', myEmoji('${id}') || '❤️')">${escapeHtml([...new Set(who.map((r) => r.e))].join(''))}${who.length > 1 ? ' ' + who.length : ''}</button>` : '';
+        const picker = `<div class="wa-react${openReport === m.id ? ' on' : ''}">${QUICK.map((e) => `<button type="button"${myEmoji(id) === e ? ' class="sel"' : ''} onclick="event.stopPropagation();react('${id}','${e}')">${e}</button>`).join('')}<button type="button" class="more" aria-label="المزيد من الإيموجي" onclick="event.stopPropagation();moreEmoji('${id}')">＋</button></div>`;
+        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${picker}${heart}${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
       if (body.dataset.html !== html) { body.dataset.html = html; body.innerHTML = html; }
       bindSwipe(body); drawReply();
-      body.ondblclick = (e) => { const a = e.target.closest('[data-m]'); if (a && !e.target.closest('a,button,[data-st],[data-q]')) toggleHeart(a.dataset.m); };
+      body.ondblclick = (e) => { const a = e.target.closest('[data-m]'); if (a && !e.target.closest('a,button,[data-st],[data-q]')) react(a.dataset.m, '❤️'); };
       body.onclick = (e) => {
         const sq = e.target.closest('[data-st]');
         if (sq) { openStatusQuote(sq.dataset.st); return; }
@@ -3613,7 +3620,8 @@
         const a = e.target.closest('[data-m]'); if (!a) return;
         const link = a.querySelector('.msg-report'); if (!link) return;
         openReport = openReport === a.dataset.m ? '' : a.dataset.m;
-        body.querySelectorAll('.msg-report').forEach((x) => x.style.display = 'none'); link.style.display = openReport ? 'flex' : 'none'; body.dataset.html = '';
+        body.querySelectorAll('.msg-report').forEach((x) => x.style.display = 'none'); body.querySelectorAll('.wa-react').forEach((x) => x.classList.remove('on'));
+        link.style.display = openReport ? 'flex' : 'none'; if (openReport) a.querySelector('.wa-react').classList.add('on'); body.dataset.html = '';
       };
       if (box.dataset.count !== String(list.length)) { box.dataset.count = list.length; body.scrollTop = body.scrollHeight; }
       if (document.getElementById('tab-messages').classList.contains('active') && list.some((m) => m.toId === user.id && !m.read)) {
@@ -3634,20 +3642,29 @@
     let hearts = {}, heartBusy = false;
     async function loadHearts(list) {
       const ids = list.slice(-200).map((m) => m.id); if (!ids.length) return;
-      const { data, error } = await sb.from('message_reactions').select('message_id,user_id').in('message_id', ids);
+      const { data, error } = await sb.from('message_reactions').select('message_id,user_id,emoji').in('message_id', ids);
       if (error) return console.warn('message_reactions', error.message);
-      hearts = {}; (data || []).forEach((r) => (hearts[safeId(r.message_id)] = hearts[safeId(r.message_id)] || []).push(r.user_id));
+      hearts = {}; (data || []).forEach((r) => (hearts[safeId(r.message_id)] = hearts[safeId(r.message_id)] || []).push({ u: r.user_id, e: r.emoji || '❤️' }));
     }
-    async function toggleHeart(id) {
-      const m = jget(MSG_KEY, []).find((x) => safeId(x.id) === id); if (!m || !sb || !user || heartBusy) return;
+    const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🎉'];
+    const myEmoji = (id) => ((hearts[id] || []).find((r) => user && r.u === user.id) || {}).e || '';
+    // اختيار نفس الإيموجي مرة ثانية يزيله، واختيار غيره يستبدله
+    async function react(id, emoji) {
+      const m = jget(MSG_KEY, []).find((x) => safeId(x.id) === id); if (!m || !sb || !user || heartBusy || !emoji) return;
       heartBusy = true;
-      const on = (hearts[id] || []).includes(user.id);
-      const { error } = on ? await sb.from('message_reactions').delete().eq('message_id', m.id).eq('user_id', user.id)
-        : await sb.from('message_reactions').insert({ message_id: m.id, user_id: user.id });
+      const old = myEmoji(id);
+      let { error } = await sb.from('message_reactions').delete().eq('message_id', m.id).eq('user_id', user.id);
+      if (!error && old !== emoji) ({ error } = await sb.from('message_reactions').insert({ message_id: m.id, user_id: user.id, emoji }));
       heartBusy = false;
       if (error) return showToast('تعذّر التفاعل: ' + error.message);
-      if (!on && m.fromId !== user.id) notify('', `${profile.username} تفاعل ❤️ مع رسالتك`, m.fromId, 'tab:messages');
+      if (old !== emoji && m.fromId !== user.id) notify('', `${profile.username} تفاعل ${emoji} مع رسالتك`, m.fromId, 'tab:messages');
       openReport = ''; await renderChats();
+    }
+    async function moreEmoji(id) {
+      const typed = (await askBox({ title: 'اختاري إيموجي من لوحة المفاتيح', value: '', ok: 'تفاعل' }) || '').trim(); if (!typed) return;
+      const first = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(typed)][0].segment : [...typed][0];
+      if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(first)) return showToast('اختاري إيموجي');
+      react(id, first);
     }
     const stThumbs = {};
     async function loadThumbs(list) {
