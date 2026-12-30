@@ -3921,7 +3921,7 @@ async function reviewPost(id, ok) {
       }
       if (box.dataset.chat !== curChat) {
         box.dataset.chat = curChat; box.dataset.count = '';
-        box.innerHTML = `<div class="wa-chat"><div class="wa-head"><button type="button" onclick="closeChat()" aria-label="رجوع">←</button>${ringed(curChat, avatarHtml(chatAv[curChat], chatName, 40))}<strong style="cursor:pointer" onclick="openProfile('${safeId(curChat)}')">${escapeHtml(chatName)}</strong></div><div id="chat-body"></div><div id="chat-reply" style="display:none"></div><div class="wa-bar"><div class="wa-pill"><input type="text" id="chat-text" placeholder="Message" enterkeyhint="send" dir="auto" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.isComposing)sendChat()" /><button type="button" onclick="sendChatImage()" aria-label="إرفاق صورة" title="إرفاق صورة"><svg viewBox="0 0 24 24"><path d="M20 11l-8.500 8.500a5 5 0 01-7-7L13 4a3.300 3.300 0 014.700 4.700L9.500 17a1.700 1.700 0 01-2.400-2.400L14.500 7"/></svg></button><button type="button" onclick="sendChatImage(true)" aria-label="الكاميرا" title="الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg></button></div><button type="button" class="wa-send" onmousedown="event.preventDefault()" onclick="sendChat()" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div></div>`;
+        box.innerHTML = `<div class="wa-chat"><div class="wa-head"><button type="button" onclick="closeChat()" aria-label="رجوع">←</button>${ringed(curChat, avatarHtml(chatAv[curChat], chatName, 40))}<strong style="cursor:pointer" onclick="openProfile('${safeId(curChat)}')">${escapeHtml(chatName)}</strong></div><div id="chat-body"></div><div id="chat-reply" style="display:none"></div><div class="wa-bar"><div class="wa-pill"><input type="text" id="chat-text" placeholder="Message" enterkeyhint="send" dir="auto" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.isComposing)sendChat()" /><button type="button" onclick="sendChatImage()" aria-label="إرفاق صورة" title="إرفاق صورة"><svg viewBox="0 0 24 24"><path d="M20 11l-8.500 8.500a5 5 0 01-7-7L13 4a3.300 3.300 0 014.700 4.700L9.500 17a1.700 1.700 0 01-2.400-2.400L14.500 7"/></svg></button><button type="button" onclick="sendChatImage(true)" aria-label="الكاميرا" title="الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg></button></div><button type="button" class="wa-send" onclick="startVoice()" aria-label="رسالة صوتية" title="رسالة صوتية"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm6-3h-2a4 4 0 01-8 0H6a6 6 0 005 5.9V21h2v-3.1a6 6 0 005-5.9z"/></svg></button><button type="button" class="wa-send" onmousedown="event.preventDefault()" onclick="sendChat()" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div></div>`;
       }
       const list = all.filter((m) => other(m) === curChat).reverse();
       await loadThumbs(list);
@@ -3929,9 +3929,9 @@ async function reviewPost(id, ok) {
       const body = document.getElementById('chat-body');
       if (!body || box.dataset.chat !== curChat) return;
       let day = '';
-      const html = list.map((m) => { const me = m.fromId === user.id, id = safeId(m.id), p = splitMsg(m.text), img = chatImg(p.body);
+      const html = list.map((m) => { const me = m.fromId === user.id, id = safeId(m.id), p = splitMsg(m.text), img = chatImg(p.body), voice = chatVoice(p.body);
         const link = (fn, t) => `<a href="#" class="st-meta" onclick="event.preventDefault();event.stopPropagation();${fn}">${t}</a>`;
-        const actions = link(`setReply('${id}')`, 'رد') + (me ? (img ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ'));
+        const actions = link(`setReply('${id}')`, 'رد') + (me ? (img || voice ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ'));
         const label = dayLabel(m.at), sep = label !== day ? `<div class="wa-day">${day = label}</div>` : '';
         let quote = p.status ? statusQuote(p.status, me) : '';
         if (p.reply) { const o = list.find((x) => safeId(x.id) === p.reply);
@@ -3939,8 +3939,9 @@ async function reviewPost(id, ok) {
         const time = new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
         const who = hearts[id] || [], heart = who.length ? `<button type="button" class="wa-heart" aria-label="التفاعلات" onclick="event.stopPropagation();react('${id}', myEmoji('${id}') || '❤️')">${escapeHtml([...new Set(who.map((r) => r.e))].join(''))}${who.length > 1 ? ' ' + who.length : ''}</button>` : '';
         const picker = `<div class="wa-react${openReport === m.id ? ' on' : ''}">${QUICK.map((e) => `<button type="button"${myEmoji(id) === e ? ' class="sel"' : ''} onclick="event.stopPropagation();react('${id}','${e}')">${e}</button>`).join('')}<button type="button" class="more" aria-label="المزيد من الإيموجي" onclick="event.stopPropagation();moreEmoji('${id}')">＋</button></div>`;
-        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${picker}${heart}${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
-      if (body.dataset.html !== html) { body.dataset.html = html; body.innerHTML = html; }
+        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${picker}${heart}${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : voice ? `<audio controls preload="metadata" src="${voice}" style="max-width:100%;width:240px" onclick="event.stopPropagation()"></audio>` : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
+      // مانعيدش رسم المحادثة وتسجيل شغال عشان مايقطعش
+      if (body.dataset.html !== html && ![...body.querySelectorAll('audio')].some((a) => !a.paused)) { body.dataset.html = html; body.innerHTML = html; }
       bindSwipe(body); drawReply();
       body.ondblclick = (e) => { const a = e.target.closest('[data-m]'); if (a && !e.target.closest('a,button,[data-st],[data-q]')) react(a.dataset.m, '❤️'); };
       body.onclick = (e) => {
@@ -4050,12 +4051,12 @@ async function reviewPost(id, ok) {
     // السحب على الرسالة ناحية اليمين = رد
     function bindSwipe(body) {
       let x = 0, y = 0, el = null;
-      body.ontouchstart = (e) => { el = e.target.closest('[data-m]'); x = e.touches[0].clientX; y = e.touches[0].clientY; };
+      body.ontouchstart = (e) => { el = e.target.closest('audio') ? null : e.target.closest('[data-m]'); x = e.touches[0].clientX; y = e.touches[0].clientY; };
       body.ontouchend = (e) => { if (el && e.changedTouches[0].clientX - x > 60 && Math.abs(e.changedTouches[0].clientY - y) < 40) setReply(el.dataset.m); el = null; };
     }
     // رسالة الصورة = رابط من مخزن الموقع فقط
     const chatImg = (t) => String(t || '').startsWith(IMG_PREFIX) && /^[\w\-./]+$/.test(String(t).slice(IMG_PREFIX.length)) ? t : '';
-    const msgPreview = (t) => { const b = splitMsg(t).body; return chatImg(b) ? '📷 صورة' : b.slice(0, 60); };
+    const msgPreview = (t) => { const b = splitMsg(t).body; return chatImg(b) ? '📷 صورة' : chatVoice(b) ? '🎤 رسالة صوتية' : b.slice(0, 60); };
     function chatWhen(at) {
       const d = new Date(at), y = new Date(); y.setDate(y.getDate() - 1);
       if (d.toDateString() === new Date().toDateString()) return d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
@@ -4098,6 +4099,7 @@ async function reviewPost(id, ok) {
       const { data, error } = await sb.from('messages').delete().eq('id', m.id).eq('from_id', user.id).select('id');
       if (error || !(data || []).length) return showToast('تعذّر حذف الرسالة');
       const body = splitMsg(m.text).body; if (chatImg(body)) await sb.storage.from('chapter-images').remove([body.slice(IMG_PREFIX.length)]);
+      if (chatVoice(body)) await sb.storage.from('voice').remove([body.slice(VOICE_PREFIX.length)]);
       openReport = ''; await pullMessages(); renderChats();
     }
     async function editMsg(id) {
@@ -4107,6 +4109,53 @@ async function reviewPost(id, ok) {
       const { data, error } = await sb.rpc('edit_message', { mid: String(m.id), new_text: text });
       if (error || !data) return showToast('تعذّر تعديل الرسالة');
       openReport = ''; await pullMessages(); renderChats();
+    }
+    /* ===== الرسائل الصوتية ===== */
+    const VOICE_PREFIX = IMG_PREFIX.replace('/chapter-images/', '/voice/');
+    const chatVoice = (t) => String(t || '').startsWith(VOICE_PREFIX) && /^[\w\-./]+$/.test(String(t).slice(VOICE_PREFIX.length)) ? t : '';
+    let voiceBusy = false;
+    async function startVoice() {
+      if (!sb || !user || !profile || !curChat || voiceBusy) return;
+      if (!navigator.mediaDevices || !window.MediaRecorder) return showToast('المتصفح لا يدعم التسجيل الصوتي');
+      voiceBusy = true;
+      const to = curChat, name = chatName, reply = currentReply();
+      let stream, rec;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported(t));
+        rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      } catch (e) {
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        voiceBusy = false; return showToast('اسمحي للموقع باستخدام الميكروفون');
+      }
+      const chunks = [], began = Date.now(); let send = false;
+      const bar = document.createElement('div');
+      bar.className = 'wa-bar'; bar.dir = 'rtl';
+      bar.innerHTML = '<button type="button" class="btn">إلغاء</button><span style="flex:1;text-align:center" dir="ltr">🔴 0:00</span><button type="button" class="btn">إرسال</button>';
+      const normal = document.querySelector('#msg-list .wa-bar'); normal.style.display = 'none'; normal.after(bar);
+      const [no, yes] = bar.querySelectorAll('button');
+      const stop = (ok) => { send = ok; if (rec.state !== 'inactive') rec.stop(); };
+      no.onclick = () => stop(false); yes.onclick = () => stop(true);
+      const timer = setInterval(() => {
+        const sec = Math.floor((Date.now() - began) / 1000);
+        bar.querySelector('span').textContent = `🔴 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+        // الخروج من المحادثة يلغي التسجيل، والحد الأقصى 3 دقائق
+        if (!bar.isConnected || curChat !== to || !document.getElementById('tab-messages').classList.contains('active')) stop(false);
+        else if (sec >= 180) stop(true);
+      }, 500);
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = async () => {
+        clearInterval(timer); stream.getTracks().forEach((t) => t.stop());
+        bar.remove(); normal.style.display = ''; voiceBusy = false;
+        if (!send || !chunks.length) return;
+        const mime = (rec.mimeType || chunks[0].type || 'audio/webm').split(';')[0];
+        const path = `${user.id}/${crypto.randomUUID()}.${mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm'}`;
+        showToast('جارٍ إرسال التسجيل...');
+        const { error } = await sb.storage.from('voice').upload(path, new Blob(chunks, { type: mime }), { contentType: mime });
+        if (error) return showToast('تعذّر رفع التسجيل: ' + error.message);
+        if (await insertMessage(to, name, joinMsg(reply, VOICE_PREFIX + path)) && currentReply() === reply) clearReply();
+      };
+      rec.start();
     }
     async function sendChat() {
       const input = document.getElementById('chat-text'), text = input.value.trim(); if (!text || !profile) return;
