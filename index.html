@@ -589,6 +589,13 @@
     .wa-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); }
     .wa-bar textarea#chat-text { resize: none; min-height: 0; height: 48px; line-height: 22px; overflow: hidden; white-space: nowrap; font: inherit; flex: 1; min-width: 0; margin: 0; border: 0; border-radius: 999px; padding: 13px 18px; background: #202c33; color: #e9edef; }
     .wa-send { width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: #25d366; color: #0b141a; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .wa-sticker { display: block; width: 150px; height: 150px; object-fit: contain; }
+    #stk-sheet { position: fixed; inset: 0; z-index: 9999; background: #0008; display: flex; align-items: flex-end; justify-content: center; }
+    .stk-box { width: min(560px, 100%); max-height: 70%; overflow-y: auto; box-sizing: border-box; background: #202c33; color: #e9edef; border-radius: 18px 18px 0 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .stk-top { display: flex; gap: 8px; align-items: center; } .stk-top strong { flex: 1; }
+    .stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px; margin-top: 12px; }
+    .stk-grid div { position: relative; } .stk-grid img { width: 100%; aspect-ratio: 1; object-fit: contain; cursor: pointer; }
+    .stk-grid button { position: absolute; top: 0; left: 0; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: #0009; color: #fff; cursor: pointer; }
     .vn { display: flex; align-items: center; gap: 10px; width: 270px; max-width: 100%; }
     .vn-av { position: relative; flex: none; display: flex; }
     .vn-mic { position: absolute; right: -5px; bottom: -3px; width: 20px; height: 20px; fill: #8d969c; filter: drop-shadow(0 0 2px #000); }
@@ -3936,7 +3943,7 @@ async function reviewPost(id, ok) {
       }
       if (box.dataset.chat !== curChat) {
         box.dataset.chat = curChat; box.dataset.count = '';
-        box.innerHTML = `<div class="wa-chat"><div class="wa-head"><button type="button" onclick="closeChat()" aria-label="رجوع">←</button>${ringed(curChat, avatarHtml(chatAv[curChat], chatName, 40))}<strong style="cursor:pointer" onclick="openProfile('${safeId(curChat)}')">${escapeHtml(chatName)}</strong></div><div id="chat-body"></div><div id="chat-reply" style="display:none"></div><div class="wa-bar"><div class="wa-pill"><textarea id="chat-text" rows="1" placeholder="Message" enterkeyhint="send" dir="auto" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();sendChat()}"></textarea><button type="button" onclick="sendChatImage()" aria-label="إرفاق صورة" title="إرفاق صورة"><svg viewBox="0 0 24 24"><path d="M20 11l-8.500 8.500a5 5 0 01-7-7L13 4a3.300 3.300 0 014.700 4.700L9.500 17a1.700 1.700 0 01-2.400-2.400L14.500 7"/></svg></button><button type="button" onclick="sendChatImage(true)" aria-label="الكاميرا" title="الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg></button></div><button type="button" class="wa-send" onclick="startVoice()" aria-label="رسالة صوتية" title="رسالة صوتية"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm6-3h-2a4 4 0 01-8 0H6a6 6 0 005 5.9V21h2v-3.1a6 6 0 005-5.9z"/></svg></button><button type="button" class="wa-send" onmousedown="event.preventDefault()" onclick="sendChat()" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div></div>`;
+        box.innerHTML = `<div class="wa-chat"><div class="wa-head"><button type="button" onclick="closeChat()" aria-label="رجوع">←</button>${ringed(curChat, avatarHtml(chatAv[curChat], chatName, 40))}<strong style="cursor:pointer" onclick="openProfile('${safeId(curChat)}')">${escapeHtml(chatName)}</strong></div><div id="chat-body"></div><div id="chat-reply" style="display:none"></div><div class="wa-bar"><div class="wa-pill"><textarea id="chat-text" rows="1" placeholder="Message" enterkeyhint="send" dir="auto" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();sendChat()}"></textarea><button type="button" onclick="openStickers()" aria-label="ستيكرات" title="ستيكرات"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round"><path d="M14 21H6a3 3 0 01-3-3V6a3 3 0 013-3h12a3 3 0 013 3v8l-7 7v-4a3 3 0 013-3h4M8 9h.01M15 9h.01M8 13c1 1.500 2.500 2 4 2"/></svg></button><button type="button" onclick="sendChatImage()" aria-label="إرفاق صورة" title="إرفاق صورة"><svg viewBox="0 0 24 24"><path d="M20 11l-8.500 8.500a5 5 0 01-7-7L13 4a3.300 3.300 0 014.700 4.700L9.500 17a1.700 1.700 0 01-2.400-2.400L14.500 7"/></svg></button><button type="button" onclick="sendChatImage(true)" aria-label="الكاميرا" title="الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z"/></svg></button></div><button type="button" class="wa-send" onclick="startVoice()" aria-label="رسالة صوتية" title="رسالة صوتية"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm6-3h-2a4 4 0 01-8 0H6a6 6 0 005 5.9V21h2v-3.1a6 6 0 005-5.9z"/></svg></button><button type="button" class="wa-send" onmousedown="event.preventDefault()" onclick="sendChat()" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div></div>`;
       }
       const list = all.filter((m) => other(m) === curChat).reverse();
       await loadThumbs(list);
@@ -3944,9 +3951,9 @@ async function reviewPost(id, ok) {
       const body = document.getElementById('chat-body');
       if (!body || box.dataset.chat !== curChat) return;
       let day = '';
-      const html = list.map((m) => { const me = m.fromId === user.id, id = safeId(m.id), p = splitMsg(m.text), img = chatImg(p.body), voice = chatVoice(p.body);
+      const html = list.map((m) => { const me = m.fromId === user.id, id = safeId(m.id), p = splitMsg(m.text), img = chatImg(p.body), voice = chatVoice(p.body), stk = chatSticker(p.body);
         const link = (fn, t) => `<a href="#" class="st-meta" onclick="event.preventDefault();event.stopPropagation();${fn}">${t}</a>`;
-        const actions = link(`setReply('${id}')`, 'رد') + (me ? (img || voice ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ'));
+        const actions = link(`setReply('${id}')`, 'رد') + (me ? (img || voice || stk ? '' : link(`editMsg('${id}')`, 'تعديل')) + link(`deleteMsg('${id}')`, 'حذف') : link(`reportIt('message','${id}')`, 'إبلاغ')) + (stk && !me ? link(`keepSticker('${id}')`, 'إضافة لستيكراتي') : '');
         const label = dayLabel(m.at), sep = label !== day ? `<div class="wa-day">${day = label}</div>` : '';
         let quote = p.status ? statusQuote(p.status, me) : '';
         if (p.reply) { const o = list.find((x) => safeId(x.id) === p.reply);
@@ -3954,7 +3961,7 @@ async function reviewPost(id, ok) {
         const time = new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
         const who = hearts[id] || [], heart = who.length ? `<button type="button" class="wa-heart" aria-label="التفاعلات" onclick="event.stopPropagation();react('${id}', myEmoji('${id}') || '❤️')">${escapeHtml([...new Set(who.map((r) => r.e))].join(''))}${who.length > 1 ? ' ' + who.length : ''}</button>` : '';
         const picker = `<div class="wa-react${openReport === m.id ? ' on' : ''}">${QUICK.map((e) => `<button type="button"${myEmoji(id) === e ? ' class="sel"' : ''} onclick="event.stopPropagation();react('${id}','${e}')">${e}</button>`).join('')}<button type="button" class="more" aria-label="المزيد من الإيموجي" onclick="event.stopPropagation();moreEmoji('${id}')">＋</button></div>`;
-        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${picker}${heart}${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : voice ? voiceHtml(voice, id, avatarHtml(me ? profile.avatar : chatAv[curChat], me ? profile.username : chatName, 46), m.heard, !me) : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
+        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${picker}${heart}${quote}${stk ? `<img class="wa-sticker" src="${stk}" alt="ستيكر">` : img ? `<img class="wa-photo" src="${img}" alt="صورة">` : voice ? voiceHtml(voice, id, avatarHtml(me ? profile.avatar : chatAv[curChat], me ? profile.username : chatName, 46), m.heard, !me) : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
       if (body.dataset.html !== html) { body.dataset.html = html; body.innerHTML = html; }
       paintVoice(); bindSwipe(body); drawReply();
       body.ondblclick = (e) => { const a = e.target.closest('[data-m]'); if (a && !e.target.closest('a,button,[data-st],[data-q]')) react(a.dataset.m, '❤️'); };
@@ -4070,7 +4077,7 @@ async function reviewPost(id, ok) {
     }
     // رسالة الصورة = رابط من مخزن الموقع فقط
     const chatImg = (t) => String(t || '').startsWith(IMG_PREFIX) && /^[\w\-./]+$/.test(String(t).slice(IMG_PREFIX.length)) ? t : '';
-    const msgPreview = (t) => { const b = splitMsg(t).body; return chatImg(b) ? '📷 صورة' : chatVoice(b) ? '🎤 رسالة صوتية' : b.slice(0, 60); };
+    const msgPreview = (t) => { const b = splitMsg(t).body; return chatImg(b) ? '📷 صورة' : chatVoice(b) ? '🎤 رسالة صوتية' : chatSticker(b) ? 'ستيكر' : b.slice(0, 60); };
     function chatWhen(at) {
       const d = new Date(at), y = new Date(); y.setDate(y.getDate() - 1);
       if (d.toDateString() === new Date().toDateString()) return d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
@@ -4124,6 +4131,79 @@ async function reviewPost(id, ok) {
       if (error || !data) return showToast('تعذّر تعديل الرسالة');
       openReport = ''; await pullMessages(); renderChats();
     }
+    /* ===== الستيكرات ===== */
+    const STK_PREFIX = IMG_PREFIX.replace('/chapter-images/', '/stickers/');
+    const chatSticker = (t) => String(t || '').startsWith(STK_PREFIX) && /^[\w\-./]+$/.test(String(t).slice(STK_PREFIX.length)) ? t : '';
+    const STK_HELP = `<ol style="margin:8px 0;padding-inline-start:20px;line-height:2">
+      <li>دوسي على «+ إضافة».</li><li>من شاشة الملفات افتحي «تصفح» أو «الملفات».</li>
+      <li>على أندرويد ادخلي على:<br><bdi dir="ltr">Android › media › com.whatsapp › WhatsApp › Media › WhatsApp Stickers</bdi></li>
+      <li>اختاري الستيكرات، وهتتحفظ عندك ومش هتحتاجي تضيفيها تاني.</li></ol>
+      <p class="st-meta">تقدري كمان تضيفي أي صورة webp أو png أو gif (أقصى حجم 1 ميجا). ولو حد بعتلك ستيكر، دوسي عليه واختاري «إضافة لستيكراتي». على الآيفون فولدر واتساب غالبًا مش بيظهر.</p>`;
+    function closeStickers() { document.getElementById('stk-sheet')?.remove(); }
+    async function openStickers() {
+      if (!sb || !user || !curChat) return;
+      closeStickers();
+      const o = document.createElement('div'); o.id = 'stk-sheet';
+      o.innerHTML = '<div class="stk-box" dir="rtl"><div class="stk-top"><strong>ستيكراتي</strong><button type="button" class="btn" data-a="add">+ إضافة</button><button type="button" class="btn" data-a="help">طريقة الإضافة</button><button type="button" class="btn" data-a="close">✕</button></div><div class="stk-help" hidden>' + STK_HELP + '</div><div class="stk-grid"></div></div>';
+      document.body.append(o);
+      const help = o.querySelector('.stk-help'), grid = o.querySelector('.stk-grid');
+      o.onclick = (e) => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (e.target === o || a === 'close') closeStickers();
+        else if (a === 'help') help.hidden = !help.hidden;
+        else if (a === 'add') addStickers();
+      };
+      const { data, error } = await sb.from('stickers').select('url').order('created_at', { ascending: false });
+      if (error) return showToast('تعذّر تحميل الستيكرات');
+      const list = data.filter((x) => chatSticker(x.url));
+      if (!list.length) help.hidden = false; // أول مرة: الشرح ظاهر لوحده
+      list.forEach((x) => {
+        const cell = document.createElement('div');
+        cell.innerHTML = `<img src="${x.url}" alt="ستيكر" loading="lazy"><button type="button" aria-label="حذف">✕</button>`;
+        cell.querySelector('img').onclick = async () => {
+          const reply = currentReply(), to = curChat, name = chatName;
+          closeStickers();
+          if (await insertMessage(to, name, joinMsg(reply, x.url)) && currentReply() === reply) clearReply();
+        };
+        cell.querySelector('button').onclick = async () => {
+          if (!confirm('حذف الستيكر من مكتبتك؟')) return;
+          const r = await sb.from('stickers').delete().eq('user_id', user.id).eq('url', x.url);
+          if (r.error) return showToast('تعذّر الحذف');
+          cell.remove();
+        };
+        grid.append(cell);
+      });
+    }
+    async function saveSticker(url) {
+      if (!chatSticker(url)) return false;
+      const { error } = await sb.from('stickers').upsert({ user_id: user.id, url }, { onConflict: 'user_id,url', ignoreDuplicates: true });
+      if (error) showToast('تعذّر حفظ الستيكر');
+      return !error;
+    }
+    function keepSticker(id) {
+      const m = jget(MSG_KEY, []).find((x) => safeId(x.id) === id);
+      if (m) saveSticker(splitMsg(m.text).body).then((ok) => { if (ok) showToast('اتضاف لستيكراتك'); });
+    }
+    function addStickers() {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.multiple = true; inp.accept = '.webp,.png,.gif';
+      inp.onchange = async () => {
+        const files = [...inp.files].slice(0, 30);
+        showToast('جارٍ إضافة الستيكرات...');
+        let done = 0;
+        for (const f of files) {
+          const ext = (/\.(webp|png|gif)$/i.exec(f.name) || [])[1];
+          if (!ext || f.size > 1048576) continue;
+          const type = 'image/' + ext.toLowerCase(), path = `${user.id}/${crypto.randomUUID()}.${ext.toLowerCase()}`;
+          const { error } = await sb.storage.from('stickers').upload(path, new Blob([f], { type }), { contentType: type });
+          if (!error && await saveSticker(STK_PREFIX + path)) done++;
+        }
+        showToast(done === files.length ? 'اتضافت الستيكرات' : `اتضاف ${done} من ${files.length}`);
+        if (document.getElementById('stk-sheet')) openStickers();
+      };
+      inp.click();
+    }
+
     /* ===== الرسائل الصوتية ===== */
     const VOICE_PREFIX = IMG_PREFIX.replace('/chapter-images/', '/voice/');
     const chatVoice = (t) => String(t || '').startsWith(VOICE_PREFIX) && /^[\w\-./]+$/.test(String(t).slice(VOICE_PREFIX.length)) ? t : '';
