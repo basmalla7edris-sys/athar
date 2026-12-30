@@ -2378,7 +2378,7 @@ async function reviewPost(id, ok) {
       if (!mine && ringSegs[s.user_id]) ringSegs[s.user_id][stIdx] = false;
       v.innerHTML = `<div style="width:100%"><div class="st-bars" dir="ltr">${stList.map((x, n) => `<i class="${n < stIdx ? 'on' : n === stIdx ? 'cur' : ''}"></i>`).join('')}</div>
         <div class="st-head" dir="ltr"><button type="button" class="st-hbtn" onclick="stIdx=stList.length;showSt()" aria-label="رجوع">←</button>${avatarHtml(who.avatar, who.username, 42)}<div class="st-who"><strong dir="auto">${escapeHtml(who.username || '؟')}</strong><span dir="rtl">${stAgo(s.created_at)}</span></div>${mine ? '' : `<details class="st-menu"><summary aria-label="المزيد">⋮</summary><div dir="rtl"><button type="button" class="btn" onclick="this.closest('details').open=false;reportIt('status',${jsArg(s.id)})">إبلاغ</button></div></details>`}</div></div>
-        ${s.image && AV_OK.test(s.image) ? `<div class="st-pic"><img src="${s.image}" alt=""></div>${s.text === '📷' ? '' : `<div class="st-cap"><div class="st-cap-text" dir="auto">${escapeHtml(s.text)}</div><button type="button" class="st-more" hidden onclick="toggleCap(this)">قراءة المزيد</button></div>`}` : `<div dir="auto" style="margin:auto 0;font-size:1.6rem;line-height:1.8;max-width:600px;max-height:65vh;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(s.text)}</div>`}
+        ${s.image && AV_OK.test(s.image) ? `<div class="st-pic"><img src="${s.image}" alt=""></div>${s.text === '📷' ? '' : `<div class="st-cap"><div class="st-cap-text" dir="auto">${escapeHtml(s.text)}</div><button type="button" class="st-more" hidden onclick="toggleCap(this)">قراءة المزيد</button></div>`}` : `<div class="lk" dir="auto" style="margin:auto 0;font-size:1.6rem;line-height:1.8;max-width:600px;max-height:65vh;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(s.text)}</div>`}
         <div style="width:100%;max-width:600px">${extra}</div>`;
       const cap = v.querySelector('.st-cap-text');
       if (cap && cap.scrollHeight > cap.clientHeight + 2) v.querySelector('.st-more').hidden = false;
@@ -3300,7 +3300,7 @@ async function reviewPost(id, ok) {
       const followBtn = (!mine && user) ? `<button class="btn btn-gold" onclick="toggleFollow('${viewing}', ${isF})">${isF ? 'إلغاء المتابعة' : '＋ متابعة'}</button>` : '';
       const tab = (k, t) => `<span class="pf-tab ${profTab === k ? 'on' : ''}" onclick="setProfTab('${k}')">${t}</span>`;
       const joined = p.created_at ? new Date(p.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
-      const side = `<div class="card"><p>${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
+      const side = `<div class="card"><p class="lk">${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
         <hr><h4>المتابعون</h4><div class="pf-avs">${followers.slice(0, 7).map((i) => `<a href="#" title="${escapeHtml((info[i] || {}).username || '')}" onclick="event.preventDefault();openProfile('${i}')">${avatarHtml((info[i] || {}).avatar, (info[i] || {}).username, 38)}</a>`).join('') || '<span class="st-meta">لا أحد بعد</span>'}${followers.length > 7 ? `<span class="pf-more" onclick="setProfTab('followers')">+${followers.length - 7}</span>` : ''}</div></div>`;
       const wk = works.length ? works.map((x) => `<div class="pf-work">${x.cover && AV_OK.test(x.cover) ? `<img class="pf-wc" data-story="${x.id}" src="${x.cover}" alt="">` : `<div class="pf-wc" data-story="${x.id}"></div>`}
         <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${shortNum(x.reads)} • ${teddy(x.id)} ${shortNum(likeCount(x.id))} • ☰ ${x.chapters || 1} فصل</div>
@@ -4327,7 +4327,7 @@ async function reviewPost(id, ok) {
     }
     function cmHtml(rows, p) {
       const one = (x, root) => { const u = p[x.user_id] || {}, id = safeId(x.id); cmCache[id] = { ...x, root };
-        return `<div style="border-bottom:1px solid #8884;padding:6px 0${x.parent_id ? ';margin-inline-start:28px' : ''}">${avatarHtml(u.avatar, u.username, 26)} <strong>${linkName(x.user_id, u.username || '؟')}</strong>${vb(x.user_id)} <span style="font-size:.75rem">${stAgo(x.created_at)}${x.edited_at ? ' • معدّلة' : ''}</span><p style="margin:2px 0">${escapeHtml(x.text)}</p>
+        return `<div style="border-bottom:1px solid #8884;padding:6px 0${x.parent_id ? ';margin-inline-start:28px' : ''}">${avatarHtml(u.avatar, u.username, 26)} <strong>${linkName(x.user_id, u.username || '؟')}</strong>${vb(x.user_id)} <span style="font-size:.75rem">${stAgo(x.created_at)}${x.edited_at ? ' • معدّلة' : ''}</span><p class="lk" style="margin:2px 0">${escapeHtml(x.text)}</p>
           <button type="button" class="btn" id="cl-${id}" onclick="likeComment('${id}')">♡</button> <button type="button" class="btn" onclick="replyBox('${id}')">رد</button> ${user && user.id !== x.user_id ? `<button type="button" class="btn" onclick="reportIt('comment','${id}')">إبلاغ</button>` : ''} ${user && user.id === x.user_id ? `<button type="button" class="btn" onclick="editComment('${id}')">تعديل</button>` : ''} ${user && (user.id === x.user_id || ownerUnlocked) ? `<button type="button" class="btn btn-reject" onclick="removeComment('${id}')">حذف</button>` : ''}<div id="rp-${id}"></div></div>`; };
       setTimeout(() => paintLikes(rows.map((x) => safeId(x.id))), 0);
       return rows.filter((x) => !x.parent_id).map((r) => one(r, r.id) + rows.filter((x) => x.parent_id === r.id).map((x) => one(x, r.id)).join('')).join('');
@@ -4619,5 +4619,38 @@ async function reviewPost(id, ok) {
 .fb-menu{margin-inline-start:auto}.fb-menu summary{list-style:none;cursor:pointer;padding:4px 10px}
 </style>
 
+<script>
+/* ===== اللينكات: أي رابط في البوستات والشات والكومنتات والحالات يبقى قابل للضغط ===== */
+(() => {
+  const BOX = '.fb-text, .wa-text, .st-cap-text, .lk';
+  const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
+  function linkify(el) {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walk.nextNode()) {
+      const n = walk.currentNode;
+      if (!n.parentElement.closest('a') && n.nodeValue.search(URL_RE) >= 0) nodes.push(n);
+    }
+    nodes.forEach((n) => {
+      const out = document.createDocumentFragment();
+      n.nodeValue.split(URL_RE).forEach((part, i) => {
+        if (!(i % 2)) return out.append(part);
+        const url = part.replace(/[.,!?;:)\]}،؛؟]+$/, ''), a = document.createElement('a');
+        a.className = 'ulink'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.dir = 'ltr';
+        a.href = /^www\./i.test(url) ? 'https://' + url : url;
+        a.textContent = url;
+        out.append(a, part.slice(url.length));
+      });
+      n.replaceWith(out);
+    });
+  }
+  const scan = () => document.querySelectorAll(BOX).forEach(linkify);
+  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true, characterData: true });
+  scan();
+  // الضغط على اللينك يفتحه بس، من غير ما يقلب الحالة أو يفتح قائمة الرسالة
+  ['click', 'dblclick', 'pointerdown', 'pointerup', 'touchstart', 'touchend'].forEach((ev) =>
+    window.addEventListener(ev, (e) => { if (e.target.closest?.('a.ulink')) e.stopPropagation(); }, { capture: true, passive: true }));
+})();
+</script>
+<style>a.ulink { color: #53bdeb; text-decoration: underline; overflow-wrap: anywhere; unicode-bidi: isolate; }</style>
 </body>
 </html>
