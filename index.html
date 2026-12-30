@@ -589,6 +589,21 @@
     .wa-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); }
     .wa-bar input#chat-text { flex: 1; min-width: 0; margin: 0; border: 0; border-radius: 999px; padding: 13px 18px; background: #202c33; color: #e9edef; }
     .wa-send { width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: #25d366; color: #0b141a; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .vn { display: flex; align-items: center; gap: 10px; width: 270px; max-width: 100%; }
+    .vn-av { position: relative; flex: none; display: flex; }
+    .vn-mic { position: absolute; right: -5px; bottom: -3px; width: 20px; height: 20px; fill: #8d969c; filter: drop-shadow(0 0 2px #000); }
+    .vn.heard .vn-mic { fill: #53bdeb; }
+    .vn-play { flex: none; width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
+    .vn-play::before { content: ""; position: absolute; left: 7px; top: 5px; border-left: 18px solid #8d969c; border-top: 10px solid transparent; border-bottom: 10px solid transparent; }
+    .vn.playing .vn-play::before { width: 6px; height: 20px; border: 0; border-left: 6px solid #8d969c; border-right: 6px solid #8d969c; }
+    .vn-mid { flex: 1; min-width: 0; }
+    .vn-wave { position: relative; display: flex; align-items: center; justify-content: space-between; height: 28px; cursor: pointer; }
+    .vn-wave i { width: 3px; flex: none; border-radius: 2px; background: #8d969c80; }
+    .vn-wave i.on { background: #e9edef; }
+    .vn-wave b { position: absolute; left: 0; top: 8px; width: 12px; height: 12px; margin-left: -4px; border-radius: 50%; background: #8d969c; }
+    .vn.heard .vn-wave b { background: #53bdeb; }
+    .vn small { display: block; font-size: .75rem; opacity: .7; }
+    .vn + .wa-time { margin-top: -14px; }
     .wa-send svg { width: 24px; height: 24px; fill: currentColor; transform: scaleX(-1); }
   </style>
 </head>
@@ -3939,10 +3954,9 @@ async function reviewPost(id, ok) {
         const time = new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
         const who = hearts[id] || [], heart = who.length ? `<button type="button" class="wa-heart" aria-label="التفاعلات" onclick="event.stopPropagation();react('${id}', myEmoji('${id}') || '❤️')">${escapeHtml([...new Set(who.map((r) => r.e))].join(''))}${who.length > 1 ? ' ' + who.length : ''}</button>` : '';
         const picker = `<div class="wa-react${openReport === m.id ? ' on' : ''}">${QUICK.map((e) => `<button type="button"${myEmoji(id) === e ? ' class="sel"' : ''} onclick="event.stopPropagation();react('${id}','${e}')">${e}</button>`).join('')}<button type="button" class="more" aria-label="المزيد من الإيموجي" onclick="event.stopPropagation();moreEmoji('${id}')">＋</button></div>`;
-        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${picker}${heart}${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : voice ? `<audio controls preload="metadata" src="${voice}" style="max-width:100%;width:240px" onclick="event.stopPropagation()"></audio>` : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
-      // مانعيدش رسم المحادثة وتسجيل شغال عشان مايقطعش
-      if (body.dataset.html !== html && ![...body.querySelectorAll('audio')].some((a) => !a.paused)) { body.dataset.html = html; body.innerHTML = html; }
-      bindSwipe(body); drawReply();
+        return `${sep}<div data-m="${id}" class="wa-msg${me ? ' me' : ''}${heart ? ' loved' : ''}">${picker}${heart}${quote}${img ? `<img class="wa-photo" src="${img}" alt="صورة">` : voice ? voiceHtml(voice, id, avatarHtml(me ? profile.avatar : chatAv[curChat], me ? profile.username : chatName, 46)) : `<div class="wa-text" dir="auto">${escapeHtml(p.body)}</div>`}<div class="wa-time" dir="ltr">${m.edited ? 'edited ' : ''}${time}${me ? ` <span class="wa-tick${m.read ? ' seen' : ''}">✓✓</span>` : ''}</div><div class="msg-report" style="display:${openReport === m.id ? 'flex' : 'none'}">${actions}</div></div>`; }).join('');
+      if (body.dataset.html !== html) { body.dataset.html = html; body.innerHTML = html; }
+      paintVoice(); bindSwipe(body); drawReply();
       body.ondblclick = (e) => { const a = e.target.closest('[data-m]'); if (a && !e.target.closest('a,button,[data-st],[data-q]')) react(a.dataset.m, '❤️'); };
       body.onclick = (e) => {
         const sq = e.target.closest('[data-st]');
@@ -4051,7 +4065,7 @@ async function reviewPost(id, ok) {
     // السحب على الرسالة ناحية اليمين = رد
     function bindSwipe(body) {
       let x = 0, y = 0, el = null;
-      body.ontouchstart = (e) => { el = e.target.closest('audio') ? null : e.target.closest('[data-m]'); x = e.touches[0].clientX; y = e.touches[0].clientY; };
+      body.ontouchstart = (e) => { el = e.target.closest('.vn-wave') ? null : e.target.closest('[data-m]'); x = e.touches[0].clientX; y = e.touches[0].clientY; };
       body.ontouchend = (e) => { if (el && e.changedTouches[0].clientX - x > 60 && Math.abs(e.changedTouches[0].clientY - y) < 40) setReply(el.dataset.m); el = null; };
     }
     // رسالة الصورة = رابط من مخزن الموقع فقط
@@ -4114,6 +4128,40 @@ async function reviewPost(id, ok) {
     const VOICE_PREFIX = IMG_PREFIX.replace('/chapter-images/', '/voice/');
     const chatVoice = (t) => String(t || '').startsWith(VOICE_PREFIX) && /^[\w\-./]+$/.test(String(t).slice(VOICE_PREFIX.length)) ? t : '';
     let voiceBusy = false;
+    // مشغل واحد لكل الرسائل، فمايقطعش لما المحادثة تتحدّث
+    const player = new Audio(), HEARD_KEY = 'athar_voice_heard';
+    const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    function voiceHtml(src, id, avatar) {
+      let h = [...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+      const bars = Array.from({ length: 36 }, () => { h = (h * 1103515245 + 12345) >>> 0; return `<i style="height:${4 + (h >>> 16) % 20}px"></i>`; }).join('');
+      const sec = +((/-d(\d+)\./.exec(src) || [])[1] || 0);
+      return `<div class="vn" dir="ltr" data-src="${src}" data-sec="${sec}"><span class="vn-av">${avatar}<svg class="vn-mic" viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm6-3h-2a4 4 0 01-8 0H6a6 6 0 005 5.9V21h2v-3.1a6 6 0 005-5.9z"/></svg></span><button type="button" class="vn-play" aria-label="تشغيل" onclick="event.stopPropagation();playVoice(this.parentNode)"></button><div class="vn-mid"><div class="vn-wave" onclick="event.stopPropagation();playVoice(this.closest('.vn'), (event.clientX - this.getBoundingClientRect().left) / this.offsetWidth)">${bars}<b></b></div><small>${clock(sec)}</small></div></div>`;
+    }
+    function playVoice(el, at) {
+      const src = el.dataset.src, same = player.dataset.src === src;
+      if (same && at === undefined && !player.paused) return player.pause();
+      if (!same) { player.dataset.src = src; player.src = src; }
+      const seek = () => { const d = isFinite(player.duration) ? player.duration : +el.dataset.sec; if (at !== undefined && d) player.currentTime = at * d; };
+      if (player.readyState) seek(); else player.addEventListener('loadedmetadata', seek, { once: true });
+      player.play().then(() => {
+        const heard = jget(HEARD_KEY, []); if (!heard.includes(src)) jset(HEARD_KEY, [...heard, src].slice(-500));
+        paintVoice();
+      }).catch(() => showToast('تعذّر تشغيل التسجيل'));
+    }
+    function paintVoice() {
+      const heard = jget(HEARD_KEY, []);
+      document.querySelectorAll('#msg-list .vn').forEach((el) => {
+        const cur = player.dataset.src === el.dataset.src, total = cur && isFinite(player.duration) ? player.duration : +el.dataset.sec;
+        const done = cur && total ? Math.min(1, player.currentTime / total) : 0;
+        el.classList.toggle('heard', heard.includes(el.dataset.src));
+        el.classList.toggle('playing', cur && !player.paused);
+        el.querySelector('.vn-wave b').style.left = done * 100 + '%';
+        el.querySelectorAll('i').forEach((bar, n, all) => bar.classList.toggle('on', n / all.length < done));
+        el.querySelector('small').textContent = clock(cur && player.currentTime ? player.currentTime : total);
+      });
+    }
+    ['timeupdate', 'pause', 'play'].forEach((ev) => player.addEventListener(ev, paintVoice));
+    player.addEventListener('ended', () => { player.currentTime = 0; paintVoice(); });
     async function startVoice() {
       if (!sb || !user || !profile || !curChat || voiceBusy) return;
       if (!navigator.mediaDevices || !window.MediaRecorder) return showToast('المتصفح لا يدعم التسجيل الصوتي');
@@ -4149,7 +4197,7 @@ async function reviewPost(id, ok) {
         bar.remove(); normal.style.display = ''; voiceBusy = false;
         if (!send || !chunks.length) return;
         const mime = (rec.mimeType || chunks[0].type || 'audio/webm').split(';')[0];
-        const path = `${user.id}/${crypto.randomUUID()}.${mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm'}`;
+        const path = `${user.id}/${crypto.randomUUID()}-d${Math.max(1, Math.round((Date.now() - began) / 1000))}.${mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm'}`;
         showToast('جارٍ إرسال التسجيل...');
         const { error } = await sb.storage.from('voice').upload(path, new Blob(chunks, { type: mime }), { contentType: mime });
         if (error) return showToast('تعذّر رفع التسجيل: ' + error.message);
