@@ -706,7 +706,7 @@
             <button class="btn" data-moderator data-tab="owner">مراجعة الأعمال (<span id="pending-count">0</span>)</button>
             <button class="btn" data-moderator data-tab="reports">البلاغات والطلبات</button>
           </div>
-          <div style="margin-top:14px"><button class="btn btn-gold" id="install-btn" style="display:none">تثبيت التطبيق على الجوال</button>
+          <div style="margin-top:14px"><button class="btn btn-gold" id="install-btn">تثبيت التطبيق على الجوال</button>
             <p class="st-meta">على الآيفون: من زر المشاركة اختر "إضافة إلى الشاشة الرئيسية".</p></div>
           <p style="margin-top:14px">الخطوط</p>
           <label>خط الموقع</label>
@@ -3517,7 +3517,15 @@ async function reviewPost(id, ok) {
     offGetAll().then((all) => { offList = all; offIds = new Set(all.map((x) => x.id)); applyOffline(); refreshReaderOffline(); });
     let installEvt = null;
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; document.getElementById('install-btn').style.display = 'inline-block'; });
-    document.getElementById('install-btn').addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; document.getElementById('install-btn').style.display = 'none'; });
+    document.getElementById('install-btn').addEventListener('click', async () => {
+      if (!installEvt) {
+        const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        return askBox({ title: 'تثبيت التطبيق', ok: 'تمام', message: ios
+          ? 'افتحي الموقع في Safari، ودوسي زر المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».'
+          : 'افتحي الموقع في Chrome، ودوسي ⋮ فوق، وبعدين «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». لو التطبيق متثبت عندك هتلاقيه مع تطبيقات الموبايل.' });
+      }
+      installEvt.prompt(); await installEvt.userChoice; installEvt = null; document.getElementById('install-btn').style.display = 'none'; });
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.getElementById('install-btn').style.display = 'none';
     window.addEventListener('appinstalled', () => { document.getElementById('install-btn').style.display = 'none'; showToast('تم تثبيت التطبيق'); });
 
     /* ===== إصلاحات ومزايا الدفعة الأخيرة ===== */
