@@ -2608,7 +2608,7 @@ async function reviewPost(id, ok) {
       likeBusy = false;
       if (error) return showToast(error.message);
       const wk = getPublishedWorks().find((n) => n.id === id);
-      if (!on && profile && wk && wk.userId && wk.userId !== user.id) notify('', `${profile.username} عمل فوت على الفصل «${(readerChapters[ch] || {}).title || 'الفصل ' + (ch + 1)}» في «${wk.title}»`, wk.userId, 'work:' + id);
+      /* الإشعار من قاعدة البيانات */
       await loadLikes(); refreshReaderLike(); renderLibrary(); renderHome();
     }
     function bumpRead(id) {
@@ -2622,7 +2622,7 @@ async function reviewPost(id, ok) {
       const { error } = await sb.from('comments').insert({ id: 'c' + Date.now(), work_id: currentWorkId, chapter: readerIdx, user_id: user.id, text: t });
       if (error) return showToast(error.message);
       const w = getPublishedWorks().find((n) => n.id === currentWorkId);
-      if (w && w.userId && w.userId !== user.id) notify('', `${profile.username} علّق على الفصل «${(readerChapters[readerIdx] || {}).title || 'الفصل ' + (readerIdx + 1)}» في «${w.title}»`, w.userId, 'work:' + w.id);
+      /* الإشعار من قاعدة البيانات */
       document.getElementById('cm-text').value = ''; loadComments();
     });
 
@@ -2806,7 +2806,7 @@ async function reviewPost(id, ok) {
       const { error } = await sb.from('comments').insert({ id: 'c' + Date.now(), work_id: currentWorkId, chapter: readerIdx, para: i, user_id: user.id, text: t });
       if (error) return showToast(error.message);
       const w = getPublishedWorks().find((n) => n.id === currentWorkId);
-      if (w && w.userId && w.userId !== user.id) notify('', `${profile.username} علّق على فقرة في الفصل «${(readerChapters[readerIdx] || {}).title || 'الفصل ' + (readerIdx + 1)}» من «${w.title}»`, w.userId, 'work:' + w.id);
+      /* الإشعار من قاعدة البيانات */
       loadParaComments(); loadReaderStats();
     }
     async function delParaComment(id) { await sb.from('comments').delete().eq('id', id); loadParaComments(); loadReaderStats(); }
