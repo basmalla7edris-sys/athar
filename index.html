@@ -2308,11 +2308,47 @@ async function reviewPost(id, ok) {
       else { await sb.from('follows').insert({ follower_id: user.id, followed_id: id }); notify('', `${profile.username} بدأ بمتابعتك`, id, 'profile:' + user.id); }
       renderProfile();
     }
+    const safeUrl = (u) => {
+      u = String(u || '').trim(); if (!u || /\s/.test(u)) return '';
+      if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+      try { const x = new URL(u); return x.hostname.includes('.') ? u : ''; } catch (e) { return ''; }
+    };
+    const profLinks = (list) => (Array.isArray(list) ? list : []).map((l) => {
+      const u = safeUrl(l && l.url); if (!u) return '';
+      return `<div class="pl-item">${l.name ? `<strong dir="auto">${escapeHtml(l.name)}</strong>` : ''}<a class="ulink pl-bar" href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer"><span class="pl-url"><bdi dir="ltr">${escapeHtml(u.replace(/^https?:\/\/(www\.)?/i, ''))}</bdi></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1"/></svg></a></div>`;
+    }).join('');
     async function editBio() {
-      const t = prompt('اكتبي نبذة قصيرة عنك:', ''); if (t === null) return;
-      const { error } = await sb.from('profiles').update({ bio: t.trim().slice(0, 200) }).eq('id', user.id);
-      if (error) return showToast(error.message);
-      renderProfile();
+      const { data, error } = await sb.from('profiles').select('bio,links').eq('id', user.id).maybeSingle();
+      if (error || !data) return showToast('تعذّر فتح التعديل');
+      document.getElementById('bio-ed')?.remove();
+      const o = document.createElement('div'); o.id = 'bio-ed';
+      o.innerHTML = '<div class="bio-box" dir="rtl"><h3>النبذة</h3><textarea class="bio-text" rows="5" maxlength="200" placeholder="اكتبي نبذة قصيرة عنك"></textarea><h3>اللينكات</h3><div class="bio-rows"></div><button type="button" class="btn" data-a="add">+ إضافة لينك</button><div class="bio-actions"><button type="button" class="btn btn-gold" data-a="save">حفظ</button><button type="button" class="btn" data-a="close">إلغاء</button></div></div>';
+      document.body.append(o);
+      const text = o.querySelector('.bio-text'), rows = o.querySelector('.bio-rows'); text.value = data.bio || '';
+      const addRow = (l = {}) => {
+        if (rows.children.length >= 50) return showToast('الحد الأقصى 50 لينك');
+        const r = document.createElement('div'); r.className = 'bio-row';
+        r.innerHTML = '<input type="text" maxlength="40" placeholder="اسم الموقع"><input type="text" inputmode="url" dir="ltr" maxlength="300" placeholder="https://..."><button type="button" class="btn btn-reject">حذف</button>';
+        const [n, u] = r.querySelectorAll('input'); n.value = l.name || ''; u.value = l.url || '';
+        r.querySelector('button').onclick = () => r.remove();
+        rows.append(r);
+      };
+      (Array.isArray(data.links) ? data.links : []).forEach(addRow);
+      o.onclick = async (e) => {
+        const act = e.target.closest('[data-a]')?.dataset.a;
+        if (act === 'close') return o.remove();
+        if (act === 'add') return addRow();
+        if (act !== 'save') return;
+        const links = [];
+        for (const r of rows.children) {
+          const [n, u] = r.querySelectorAll('input'); if (!u.value.trim()) continue;
+          const url = safeUrl(u.value); if (!url) return showToast('لينك غير صحيح: ' + u.value);
+          links.push({ name: n.value.trim(), url });
+        }
+        const res = await sb.from('profiles').update({ bio: text.value.trim().slice(0, 200), links }).eq('id', user.id);
+        if (res.error) return showToast(res.error.message);
+        o.remove(); renderProfile();
+      };
     }
     document.getElementById('member-search').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3300,7 +3336,8 @@ async function reviewPost(id, ok) {
       const followBtn = (!mine && user) ? `<button class="btn btn-gold" onclick="toggleFollow('${viewing}', ${isF})">${isF ? 'إلغاء المتابعة' : '＋ متابعة'}</button>` : '';
       const tab = (k, t) => `<span class="pf-tab ${profTab === k ? 'on' : ''}" onclick="setProfTab('${k}')">${t}</span>`;
       const joined = p.created_at ? new Date(p.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
-      const side = `<div class="card"><p class="lk">${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
+      const lq = await sb.from('profiles').select('links').eq('id', viewing).maybeSingle();
+      const side = `<div class="card"><p class="lk" dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${profLinks(lq.data && lq.data.links)}${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
         <hr><h4>المتابعون</h4><div class="pf-avs">${followers.slice(0, 7).map((i) => `<a href="#" title="${escapeHtml((info[i] || {}).username || '')}" onclick="event.preventDefault();openProfile('${i}')">${avatarHtml((info[i] || {}).avatar, (info[i] || {}).username, 38)}</a>`).join('') || '<span class="st-meta">لا أحد بعد</span>'}${followers.length > 7 ? `<span class="pf-more" onclick="setProfTab('followers')">+${followers.length - 7}</span>` : ''}</div></div>`;
       const wk = works.length ? works.map((x) => `<div class="pf-work">${x.cover && AV_OK.test(x.cover) ? `<img class="pf-wc" data-story="${x.id}" src="${x.cover}" alt="">` : `<div class="pf-wc" data-story="${x.id}"></div>`}
         <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${shortNum(x.reads)} • ${teddy(x.id)} ${shortNum(likeCount(x.id))} • ☰ ${x.chapters || 1} فصل</div>
@@ -4652,5 +4689,17 @@ async function reviewPost(id, ok) {
 })();
 </script>
 <style>a.ulink { color: #53bdeb; text-decoration: underline; overflow-wrap: anywhere; unicode-bidi: isolate; }</style>
+<style>
+.pl-item { margin: 12px 0; } .pl-item strong { display: block; margin-bottom: 4px; }
+a.ulink.pl-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #8884; border-radius: 10px; color: inherit; text-decoration: none; direction: ltr; }
+.pl-url { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: right; }
+.pl-bar svg { flex: none; width: 22px; height: 22px; fill: none; stroke: #00b3b3; stroke-width: 2.2; stroke-linecap: round; }
+#bio-ed { position: fixed; inset: 0; z-index: 9999; background: #0009; display: flex; align-items: center; justify-content: center; padding: 14px; }
+.bio-box { width: min(520px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 18px; border-radius: 18px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-ornate); }
+.bio-box textarea.bio-text { width: 100%; min-height: 110px; box-sizing: border-box; }
+.bio-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid #8884; }
+.bio-row input { width: 100%; box-sizing: border-box; margin: 0; } .bio-row button { align-self: flex-start; }
+.bio-actions { display: flex; gap: 8px; margin-top: 14px; }
+</style>
 </body>
 </html>
