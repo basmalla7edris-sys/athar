@@ -4709,5 +4709,11 @@ a.ulink.pl-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14
 .bio-row input { width: 100%; box-sizing: border-box; margin: 0; } .bio-row button { align-self: flex-start; }
 .bio-actions { display: flex; gap: 8px; margin-top: 14px; }
 </style>
+<style>
+/* كل الأغلفة بنفس المقاس، مهما كان اسم الرواية طويل */
+.hrow > .hitem { min-width: 0; max-width: 150px; align-self: flex-start; }
+.hrow > .hitem .hname { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .hrow > .hitem { max-width: 118px; } }
+</style>
 </body>
 </html>
