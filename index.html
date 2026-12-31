@@ -3747,6 +3747,14 @@ async function reviewPost(id, ok) {
       const head = '<div class="st-head"><h2>قصصي</h2><button class="btn sw-orange" onclick="newStory()">＋ قصة جديدة</button></div>';
       if (!data.length) { sv.innerHTML = head + `<div class="card st-empty"><p>مرحبًا، ${escapeHtml(profile.username)}! لم تقومي بكتابة أي قصة بعد.</p><button class="btn sw-orange" onclick="newStory()">＋ اكتب قصة</button></div>`; return; }
       const list = data.filter((x) => swTab === 'all' || x.status === 'approved');
+      // نفس ترتيب الملف الشخصي: المستمرة أولًا حسب آخر فصل منشور، والمكتملة في الأسفل
+      const lastCh = {};
+      if (list.length) {
+        const cd = await sb.from('chapter_dates').select('work_id,published_at').in('work_id', list.map((x) => x.id)).order('published_at', { ascending: false });
+        (cd.data || []).forEach((d) => { if (!lastCh[d.work_id]) lastCh[d.work_id] = d.published_at; });
+      }
+      const lastAt = (x) => +new Date(lastCh[x.id] || x.updated_at || x.created_at || 0);
+      list.sort((x, y) => (!!x.completed - !!y.completed) || lastAt(y) - lastAt(x));
       const tabs = `<div class="sw-tabs"><button class="${swTab === 'pub' ? 'on' : ''}" onclick="setSwTab('pub')">منشورة</button><button class="${swTab === 'all' ? 'on' : ''}" onclick="setSwTab('all')">كل القصص</button></div>`;
       sv.innerHTML = head + tabs + (list.map((x) => {
         const n = parseChapters(x.content).length, ok = x.status === 'approved', unpub = x.status === 'unpublished', nd = (dBy[x.id] || []).length;
