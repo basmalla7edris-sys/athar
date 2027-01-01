@@ -10,7 +10,23 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Ather" />
   <meta name="application-name" content="Ather" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script>
+/* لو مساحة التخزين اتملت: نمسح النسخ المؤقتة (بتتحمّل تاني من السيرفر) ونعيد الحفظ، عشان الحساب والإعدادات مايضيعوش */
+(() => {
+  const CACHES = ['athar_published_works_v5', 'athar_pending_works_v5'], set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, v) {
+    try { return set.call(this, k, v); }
+    catch (e) {
+      if (this !== window.localStorage || CACHES.includes(k)) throw e;
+      CACHES.forEach((c) => this.removeItem(c));
+      return set.call(this, k, v);
+    }
+  };
+  // نطلب من المتصفح إنه مايمسحش بيانات الموقع من نفسه
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
