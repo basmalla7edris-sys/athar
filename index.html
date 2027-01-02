@@ -1131,7 +1131,7 @@
             <button id="reader-like" class="btn btn-gold" onclick="toggleChapterLike()"><span class="teddy off">🧸</span> 0</button>
             
             <button class="btn" onclick="setDisplayMode('reading')">وضع قراءة مريح</button>
-            <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
+            <button type="button" class="btn" id="tts-btn" onclick="toggleSpeak()">🔊 استماع للفصل</button> <button type="button" class="btn" onclick="openQuotes()">❝ صورة اقتباس</button> <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
             <button type="button" class="btn" onclick="shareChapter()">🔗 مشاركة الفصل</button>
             <button id="toggle-author-mode-btn" class="btn btn-purple">تفعيل وضع الكاتب</button>
           </div>
@@ -1732,13 +1732,14 @@ async function reviewPost(id, ok) {
             ${w.cover ? `<img data-story="${w.id}" src="${w.cover}" alt="" style="cursor:pointer;width:90px;height:130px;object-fit:cover;border-radius:6px;float:right;margin-left:10px">` : ''}<span class="badge">${escapeHtml(w.workType || 'رواية')} • ${escapeHtml(w.genre || 'أدب')}</span> ${stBadge(w)} ${tagsHtml(w)}
             <h3>${escapeHtml(w.title)}</h3>
             <p>بقلم: <strong ${w.userId ? `style="cursor:pointer;text-decoration:underline" onclick="openProfile('${w.userId}')"` : ''}>${escapeHtml(w.author)}</strong>${vb(w.userId)}${w.ageRating && w.ageRating !== 'all' ? ' <span class="badge">+' + w.ageRating + '</span>' : ''}</p>
-            <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml((w.excerpt || w.content || '').slice(0, 130))}...</p>
+            <p style="margin-top: 8px; font-size: 0.9rem;">${escapeHtml(cardDesc(w))}</p>
           </div>
-          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button> <span>${teddy(w.id)} ${shortNum(likeCount(w.id))}</span> <span>👁 ${shortNum(w.reads)}</span></div>
+          <div><button class="btn btn-gold" onclick="openApprovedWork('${w.id}')">فتح القارئ</button> <button class="btn" onclick="toggleLib('${w.id}')">${inLib(w.id) ? '★ في مكتبتي' : '☆ حفظ في مكتبتي'}</button> <button class="btn" onclick="reportIt('work','${w.id}')">إبلاغ</button><div style="display:flex;gap:18px;margin-top:10px;width:100%;flex-basis:100%"><span>${teddy(w.id)} ${shortNum(likeCount(w.id))}</span><span>👁 ${shortNum(w.reads)}</span></div></div>
         </div>
       `).join('');
     }
 
+    const cardDesc = (w) => { const t = String(w.note || w.excerpt || w.content || '').trim(); return t.length > 150 ? t.slice(0, 150) + '...' : t; };
     function renderOwnerQueue() {
       const container = document.getElementById('owner-queue-container');
       const lockedCard = document.getElementById('owner-locked-card');
@@ -3019,11 +3020,43 @@ async function reviewPost(id, ok) {
       await sb.from('library').update({ list_id: lid || null }).eq('user_id', user.id).eq('work_id', wid);
       if (lid) libList[wid] = lid; else delete libList[wid]; renderMyLib();
     }
+    function pickForList() {
+      const lid = curList, list = myLists.find((l) => l.id === lid); if (!list || !user) return;
+      const o = document.createElement('div'); o.id = 'pick-sheet';
+      o.innerHTML = '<div dir="rtl"><p><strong></strong> <button type="button" class="btn">تم</button></p><input type="search" placeholder="ابحثي باسم الرواية أو الكاتب"><div></div></div>';
+      o.querySelector('strong').textContent = 'إضافة إلى «' + list.name + '»';
+      const rows = o.firstChild.lastChild;
+      getPublishedWorks().forEach((w) => {
+        const row = document.createElement('label'); row.className = 'pick-row';
+        row.innerHTML = '<input type="checkbox"><span></span>';
+        row.lastChild.textContent = w.title + ' — ' + w.author;
+        const box = row.firstChild; box.checked = libList[w.id] === lid;
+        box.onchange = async () => {
+          box.disabled = true;
+          const on = box.checked, ids = jget(LIB_KEY, []), had = ids.includes(w.id);
+          const q = had ? sb.from('library').update({ list_id: on ? lid : null }).eq('user_id', user.id).eq('work_id', w.id)
+            : sb.from('library').insert({ user_id: user.id, work_id: w.id, list_id: lid });
+          const { error } = await q;
+          box.disabled = false;
+          if (error) { box.checked = !on; return showToast('تعذّر الحفظ، حاولي تاني'); }
+          if (!had) jset(LIB_KEY, [...ids, w.id]);
+          if (on) libList[w.id] = lid; else delete libList[w.id];
+          renderMyLib(); updateBadges(); renderLibrary();
+        };
+        rows.append(row);
+      });
+      o.querySelector('input[type=search]').oninput = (e) => {
+        const t = e.target.value.trim().toLowerCase();
+        [...rows.children].forEach((r) => { r.style.display = r.textContent.toLowerCase().includes(t) ? '' : 'none'; });
+      };
+      o.onclick = (e) => { if (e.target === o || e.target.closest('p .btn')) o.remove(); };
+      document.body.append(o);
+    }
     function renderMyLib() {
       const cloud = !!(sb && user), ids = jget(LIB_KEY, []);
       let works = getPublishedWorks().filter((w) => ids.includes(w.id));
       if (cloud && curList) works = works.filter((w) => libList[w.id] === curList);
-      document.getElementById('mylib-lists').innerHTML = cloud ? `<div class="card"><button class="btn ${!curList ? 'btn-gold' : ''}" onclick="setCurList('')">الكل</button> ${myLists.map((l) => `<button class="btn ${curList === l.id ? 'btn-gold' : ''}" onclick="setCurList('${l.id}')">${escapeHtml(l.name)}</button>`).join(' ')} <button class="btn" onclick="newList()">＋ قائمة</button>${curList ? ' <button class="btn btn-reject" onclick="delList()">حذف القائمة</button>' : ''}</div>` : '';
+      document.getElementById('mylib-lists').innerHTML = cloud ? `<div class="card"><button class="btn ${!curList ? 'btn-gold' : ''}" onclick="setCurList('')">الكل</button> ${myLists.map((l) => `<button class="btn ${curList === l.id ? 'btn-gold' : ''}" onclick="setCurList('${l.id}')">${escapeHtml(l.name)}</button>`).join(' ')} <button class="btn" onclick="newList()">＋ قائمة</button>${curList ? ' <button class="btn btn-gold" onclick="pickForList()">＋ إضافة روايات</button> <button class="btn btn-reject" onclick="delList()">حذف القائمة</button>' : ''}</div>` : '';
       document.getElementById('mylib-grid').innerHTML = works.length ? works.map((w) => `
         <div class="novel-item"><div>${coverImg(w, 60, 86)}<span class="badge">${escapeHtml(w.workType || 'رواية')}</span> ${stBadge(w)} ${tagsHtml(w)}
         <h3>${escapeHtml(w.title)}</h3><p>بقلم: <strong>${escapeHtml(w.author)}</strong>${vb(w.userId)}</p></div>
@@ -3354,8 +3387,10 @@ async function reviewPost(id, ok) {
       const tab = (k, t) => `<span class="pf-tab ${profTab === k ? 'on' : ''}" onclick="setProfTab('${k}')">${t}</span>`;
       const joined = p.created_at ? new Date(p.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
       const lq = await sb.from('profiles').select('links').eq('id', viewing).maybeSingle();
-      const side = `<div class="card"><p class="lk" dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${profLinks(lq.data && lq.data.links)}${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
+      const side = `<div class="card"><p class="lk" dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(p.bio || (mine ? 'أضيفي نبذة عنك من القائمة ⋯' : 'لا توجد نبذة'))}</p>${badges.length ? `<p class="badges">${badges.map((t) => `<span>${t}</span>`).join('')}</p>` : ''}${profLinks(lq.data && lq.data.links)}${joined ? `<p class="st-meta">انضم ${joined}</p>` : ''}
         <hr><h4>المتابعون</h4><div class="pf-avs">${followers.slice(0, 7).map((i) => `<a href="#" title="${escapeHtml((info[i] || {}).username || '')}" onclick="event.preventDefault();openProfile('${i}')">${avatarHtml((info[i] || {}).avatar, (info[i] || {}).username, 38)}</a>`).join('') || '<span class="st-meta">لا أحد بعد</span>'}${followers.length > 7 ? `<span class="pf-more" onclick="setProfTab('followers')">+${followers.length - 7}</span>` : ''}</div></div>`;
+      // الشارات محسوبة من الروايات المنشورة
+      const badges = [works.length && '✒️ أول رواية', works.reduce((n, x) => n + (+x.reads || 0), 0) >= 100 && '👁 100 قراءة', works.some((x) => x.completed) && '🏁 رواية مكتملة'].filter(Boolean);
       const wk = works.length ? works.map((x) => `<div class="pf-work">${x.cover && AV_OK.test(x.cover) ? `<img class="pf-wc" data-story="${x.id}" src="${x.cover}" alt="">` : `<div class="pf-wc" data-story="${x.id}"></div>`}
         <div style="flex:1"><strong>${escapeHtml(x.title)}</strong><div class="st-meta">👁 ${shortNum(x.reads)} • ${teddy(x.id)} ${shortNum(likeCount(x.id))} • ☰ ${x.chapters || 1} فصل</div>
         <p style="font-size:.9rem">${escapeHtml((x.note || '').slice(0, 160))}</p>${stBadge(x)} ${tagsHtml(x)}
@@ -3732,8 +3767,16 @@ async function reviewPost(id, ok) {
       if (box.style.display === 'block') { box.style.display = 'none'; return; }
       box.style.display = 'block'; box.innerHTML = 'جارٍ التحميل...';
       const [cr, cm] = await Promise.all([sb.from('chapter_reads').select('*').eq('work_id', id), sb.from('comments').select('chapter').eq('work_id', id)]);
+      const vt = await sb.from('chapter_likes').select('chapter').eq('work_id', id);
       const w = myWorksCache[id], chs = parseChapters(w.content);
-      box.innerHTML = chs.map((c, k) => { const r = (cr.data || []).find((x) => x.chapter === k); return `<div class="sw-chrow"><span>${k + 1}. ${escapeHtml(c.title || 'الفصل ' + (k + 1))}</span><span class="st-meta">👁 ${shortNum(r && r.reads)} • 💬 ${(cm.data || []).filter((x) => x.chapter === k).length}</span></div>`; }).join('');
+      const stats = chs.map((c, k) => ({
+        name: `${k + 1}. ${c.title || 'الفصل ' + (k + 1)}`,
+        v: [+(((cr.data || []).find((x) => x.chapter === k) || {}).reads) || 0, (vt.data || []).filter((x) => x.chapter === k).length, (cm.data || []).filter((x) => x.chapter === k).length]
+      }));
+      box.innerHTML = ['👁 القراءات', '🧸 الفوتات', '💬 التعليقات'].map((title, m) => {
+        const max = Math.max(1, ...stats.map((x) => x.v[m]));
+        return `<div class="chart"><strong>${title}</strong>${stats.map((x) => `<div class="chart-row"><span>${escapeHtml(x.name)}</span><div><i style="width:${x.v[m] / max * 100}%"></i></div><b>${shortNum(x.v[m])}</b></div>`).join('')}</div>`;
+      }).join('');
     }
     let swTab = 'pub';
     const swIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -4744,6 +4787,87 @@ a.ulink.pl-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14
 /* اللينك الطويل يتقص جوه الشريط ومايوسّعش الصفحة */
 .pf-body > div, .pf-body .card, .pl-item, a.ulink.pl-bar { min-width: 0; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 760px) { .pf-body { grid-template-columns: minmax(0, 1fr) !important; } }
+</style>
+<script>
+/* ===== الاستماع للفصل وصورة الاقتباس ===== */
+const plainLines = () => String((readerChapters[readerIdx] || {}).text || '').split('\n')
+  .map((l) => l.replace(/!\[[^\]]*\]\([^)]*\)|https?:\/\/\S+|[\u200B-\u200F\u2060\uFEFF]|^\s*(>|::)\s*|[*_~`#]|^\s*-{3,}\s*$/g, '').trim()).filter(Boolean);
+let speakTimer = null;
+function stopSpeak() {
+  clearInterval(speakTimer); speakTimer = null; window.speechSynthesis?.cancel();
+  document.getElementById('tts-btn').textContent = '🔊 استماع للفصل';
+}
+function toggleSpeak() {
+  if (speakTimer) return stopSpeak();
+  if (!window.speechSynthesis) return showToast('جهازك لا يدعم القراءة الصوتية');
+  // جمل قصيرة لأن المتصفح بيقطع النص الطويل
+  const parts = plainLines().flatMap((l) => l.match(/[^.!؟?…،]{1,180}[.!؟?…،]*|.{1,180}/g) || []);
+  if (!parts.length) return;
+  const work = currentWorkId, ch = readerIdx;
+  speechSynthesis.cancel();
+  parts.forEach((t, i) => {
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'ar-SA';
+    if (i === parts.length - 1) u.onend = stopSpeak;
+    u.onerror = (e) => { if (e.error !== 'canceled' && e.error !== 'interrupted') { stopSpeak(); showToast('تعذّر التشغيل، تأكدي من وجود صوت عربي على الموبايل'); } };
+    speechSynthesis.speak(u);
+  });
+  document.getElementById('tts-btn').textContent = '⏹ إيقاف الاستماع';
+  speakTimer = setInterval(() => { if (work !== currentWorkId || ch !== readerIdx || !document.getElementById('tab-reader').classList.contains('active')) stopSpeak(); }, 500);
+}
+function openQuotes() {
+  const list = plainLines().flatMap((l) => l.match(/[^.!؟?…]+[.!؟?…]*/g) || []).map((t) => t.trim()).filter((t) => t.length > 8 && t.length <= 280);
+  if (!currentWork || !list.length) return showToast('افتحي فصلًا الأول');
+  const o = document.createElement('div'); o.id = 'quote-sheet';
+  o.innerHTML = '<div dir="rtl"><p><strong>اختاري الجملة</strong> <button type="button" class="btn">✕</button></p></div>';
+  list.forEach((t) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'q-line'; b.textContent = t;
+    b.onclick = () => { o.remove(); quoteImage(t); }; o.firstChild.append(b);
+  });
+  o.onclick = (e) => { if (e.target === o || e.target.closest('p .btn')) o.remove(); };
+  document.body.append(o);
+}
+async function quoteImage(text) {
+  const work = currentWork, c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = 1080; c.height = 1350;
+  try { await document.fonts.load('56px Amiri', text); } catch (e) {}
+  x.fillStyle = '#f3ead9'; x.fillRect(0, 0, 1080, 1350);
+  x.strokeStyle = '#a17c45'; x.lineWidth = 4; x.strokeRect(50, 50, 980, 1250);
+  x.direction = 'rtl'; x.textAlign = 'center'; x.fillStyle = '#33271a'; x.font = '56px Amiri, serif';
+  const lines = []; let line = '';
+  text.split(/\s+/).forEach((w) => { const t = line ? line + ' ' + w : w; if (line && x.measureText(t).width > 860) { lines.push(line); line = w; } else line = t; });
+  lines.push(line);
+  const top = 600 - (lines.length - 1) * 50;
+  lines.forEach((l, i) => x.fillText(l, 540, top + i * 100, 900));
+  x.fillStyle = '#a17c45'; x.font = 'bold 48px Amiri, serif'; x.fillText('«' + work.title + '»', 540, 1100, 900);
+  x.font = '40px Amiri, serif'; x.fillText(work.author || '', 540, 1170, 900); x.fillText('أَثَر', 540, 1255);
+  c.toBlob((blob) => {
+    const file = new File([blob], 'athar-quote.png', { type: 'image/png' });
+    const o = document.createElement('div'); o.id = 'quote-sheet';
+    const url = URL.createObjectURL(blob);
+    o.innerHTML = '<div dir="rtl"><img alt="صورة الاقتباس" style="width:100%"><p><button type="button" class="btn btn-gold">مشاركة / حفظ</button> <button type="button" class="btn">إغلاق</button></p></div>';
+    o.querySelector('img').src = url;
+    const [share, close] = o.querySelectorAll('button');
+    close.onclick = () => { o.remove(); URL.revokeObjectURL(url); };
+    share.onclick = () => {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+      const a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
+    };
+    document.body.append(o);
+  });
+}
+</script>
+<style>
+#quote-sheet { position: fixed; inset: 0; z-index: 10001; background: #000b; display: flex; align-items: center; justify-content: center; padding: 14px; }
+#quote-sheet > div { width: min(420px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 14px; border-radius: 16px; background: var(--bg-card); color: var(--text-main); text-align: center; }
+.q-line { display: block; width: 100%; margin: 6px 0; padding: 10px; border: 1px solid #8884; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; } .badges span { padding: 3px 10px; border: 1px solid var(--gold); border-radius: 999px; font-size: .8rem; }
+</style>
+<style>
+.chart { margin: 14px 0; } .chart-row { display: grid; grid-template-columns: minmax(0, 35%) 1fr auto; gap: 8px; align-items: center; margin-top: 6px; font-size: .85rem; }
+.chart-row span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .chart-row div { height: 12px; border-radius: 6px; background: #8883; } .chart-row i { display: block; height: 100%; border-radius: 6px; background: var(--gold); }
+#pick-sheet { position: fixed; inset: 0; z-index: 10000; background: #000b; display: flex; align-items: center; justify-content: center; padding: 14px; }
+#pick-sheet > div { width: min(460px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 14px; border-radius: 16px; background: var(--bg-card); color: var(--text-main); }
+.pick-row { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #8883; } .pick-row input { width: 20px; height: 20px; flex: none; margin: 0; }
 </style>
 </body>
 </html>
