@@ -2147,13 +2147,14 @@ async function reviewPost(id, ok) {
       try {
         await sb.rpc('publish_due_chapters');
         await pullPublished();
+        renderLibrary(); renderHome(); // الروايات تظهر من غير ما تستنى باقي البيانات
         if (canModerate()) {
           const pen = await sb.from('works').select(OWN_COLS).eq('status', 'pending').order('created_at', { ascending: false });
           if (pen.data) { try { localStorage.setItem(PENDING_KEY, JSON.stringify(pen.data.map(toWork))); } catch (e) { console.warn('storage full'); } }
         }
         if (user && profile) {
           await pullMessages();
-          const nt = await sb.from('notifications').select('*').order('created_at', { ascending: false });
+          const nt = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(100);
           if (nt.data) jset(NOTE_KEY, nt.data.map((n) => ({ id: n.id, to: profile.username, text: n.text, link: n.link || '', read: n.read, at: n.created_at })));
           const lb = await sb.from('library').select('work_id,list_id');
           if (lb.data) { jset(LIB_KEY, lb.data.map((x) => x.work_id)); libList = {}; lb.data.forEach((x) => { if (x.list_id) libList[x.work_id] = x.list_id; }); }
@@ -3909,6 +3910,11 @@ async function reviewPost(id, ok) {
     async function pullPublished() {
       const { data } = await sb.from('works').select(META).eq('status', 'approved').order('created_at', { ascending: false });
       if (!data) return;
+      // الأغلفة المحفوظة على الجهاز ما تتحمّلش تاني (وبتتجدد كلها كل 6 ساعات)
+      if (Date.now() - (+localStorage.getItem('athar_cov_at') || 0) < 6 * 3600e3) {
+        const saved = new Map(getPublishedWorks().map((w) => [w.id, w]));
+        data.forEach((r) => { const w = saved.get(r.id); if (w && w.cover && w.updatedAt === r.updated_at && !covers.has(r.id)) covers.set(r.id, w.cover); });
+      } else localStorage.setItem('athar_cov_at', Date.now());
       const need = data.filter((r) => !covers.has(r.id)).map((r) => r.id);
       for (let i = 0; i < need.length; i += 40) {
         const c = await sb.from('works').select('id,cover').in('id', need.slice(i, i + 40));
@@ -4420,7 +4426,7 @@ async function reviewPost(id, ok) {
       if (!sb || !user || !profile || document.hidden || !navigator.onLine) return;
       try {
         await pullMessages();
-        const nt = await sb.from('notifications').select('*').order('created_at', { ascending: false });
+        const nt = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(100);
         if (nt.data) jset(NOTE_KEY, nt.data.map((n) => ({ id: n.id, to: profile.username, text: n.text, link: n.link || '', read: n.read, at: n.created_at })));
         updateBadges();
         const act = document.querySelector('.section.active');
@@ -4757,7 +4763,8 @@ async function reviewPost(id, ok) {
     });
   }
   const scan = () => document.querySelectorAll(BOX).forEach(linkify);
-  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true, characterData: true });
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; scan(); }, 150); } }).observe(document.body, { childList: true, subtree: true, characterData: true });
   scan();
   // الضغط على اللينك يفتحه بس، من غير ما يقلب الحالة أو يفتح قائمة الرسالة
   ['click', 'dblclick', 'pointerdown', 'pointerup', 'touchstart', 'touchend'].forEach((ev) =>
