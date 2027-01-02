@@ -1131,7 +1131,7 @@
             <button id="reader-like" class="btn btn-gold" onclick="toggleChapterLike()"><span class="teddy off">🧸</span> 0</button>
             
             <button class="btn" onclick="setDisplayMode('reading')">وضع قراءة مريح</button>
-            <button type="button" class="btn" id="tts-btn" onclick="toggleSpeak()">🔊 استماع للفصل</button> <button type="button" class="btn" onclick="openQuotes()">❝ صورة اقتباس</button> <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
+            <button type="button" class="btn" onclick="openQuotes()">❝ صورة اقتباس</button> <button id="reader-offline" class="btn" onclick="toggleOffline()">⬇ تنزيل للقراءة بدون إنترنت</button>
             <button type="button" class="btn" onclick="shareChapter()">🔗 مشاركة الفصل</button>
             <button id="toggle-author-mode-btn" class="btn btn-purple">تفعيل وضع الكاتب</button>
           </div>
@@ -4796,31 +4796,9 @@ a.ulink.pl-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14
 @media (max-width: 760px) { .pf-body { grid-template-columns: minmax(0, 1fr) !important; } }
 </style>
 <script>
-/* ===== الاستماع للفصل وصورة الاقتباس ===== */
+/* ===== صورة الاقتباس ===== */
 const plainLines = () => String((readerChapters[readerIdx] || {}).text || '').split('\n')
   .map((l) => l.replace(/!\[[^\]]*\]\([^)]*\)|https?:\/\/\S+|[\u200B-\u200F\u2060\uFEFF]|^\s*(>|::)\s*|[*_~`#]|^\s*-{3,}\s*$/g, '').trim()).filter(Boolean);
-let speakTimer = null;
-function stopSpeak() {
-  clearInterval(speakTimer); speakTimer = null; window.speechSynthesis?.cancel();
-  document.getElementById('tts-btn').textContent = '🔊 استماع للفصل';
-}
-function toggleSpeak() {
-  if (speakTimer) return stopSpeak();
-  if (!window.speechSynthesis) return showToast('جهازك لا يدعم القراءة الصوتية');
-  // جمل قصيرة لأن المتصفح بيقطع النص الطويل
-  const parts = plainLines().flatMap((l) => l.match(/[^.!؟?…،]{1,180}[.!؟?…،]*|.{1,180}/g) || []);
-  if (!parts.length) return;
-  const work = currentWorkId, ch = readerIdx;
-  speechSynthesis.cancel();
-  parts.forEach((t, i) => {
-    const u = new SpeechSynthesisUtterance(t); u.lang = 'ar-SA';
-    if (i === parts.length - 1) u.onend = stopSpeak;
-    u.onerror = (e) => { if (e.error !== 'canceled' && e.error !== 'interrupted') { stopSpeak(); showToast('تعذّر التشغيل، تأكدي من وجود صوت عربي على الموبايل'); } };
-    speechSynthesis.speak(u);
-  });
-  document.getElementById('tts-btn').textContent = '⏹ إيقاف الاستماع';
-  speakTimer = setInterval(() => { if (work !== currentWorkId || ch !== readerIdx || !document.getElementById('tab-reader').classList.contains('active')) stopSpeak(); }, 500);
-}
 function openQuotes() {
   const list = plainLines().flatMap((l) => l.match(/[^.!؟?…]+[.!؟?…]*/g) || []).map((t) => t.trim()).filter((t) => t.length > 8 && t.length <= 280);
   if (!currentWork || !list.length) return showToast('افتحي فصلًا الأول');
