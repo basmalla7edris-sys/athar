@@ -1404,13 +1404,23 @@ async function sendPost() {
   } catch (e) { showToast('تعذّر قراءة الصورة'); }
   finally { btn.disabled = false; }
 }
+let postTag = '';
+function showTag(tag) { postTag = tag; switchTab('posts'); loadPosts(); }
+function tagBar() {
+  document.getElementById('tag-bar')?.remove();
+  if (!postTag) return;
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'tag-bar'; b.className = 'btn'; b.textContent = '#' + postTag + '  ✕';
+  b.onclick = () => showTag(''); document.getElementById('posts-feed').before(b);
+}
 async function loadPosts() {
+  tagBar();
   const box = document.getElementById('posts-feed'), logged = !!(sb && user && profile);
   document.getElementById('post-composer').hidden = !logged;
   document.getElementById('post-guest').hidden = logged;
   if (logged) document.getElementById('post-me').innerHTML = avatarImg(profile);
   if (!sb) return;
-  const r = await sb.from('posts').select('*').eq('status', 'approved').order('created_at', { ascending: false }).limit(20);
+  let pq = sb.from('posts').select('*').eq('status', 'approved'); if (postTag) pq = pq.ilike('body', '%#' + postTag + '%');
+  const r = await pq.order('created_at', { ascending: false }).limit(20);
   if (r.error) { box.innerHTML = '<div class="card">تعذّر تحميل البوستات</div>'; return; }
   const ids = r.data.map((x) => x.id);
   const [l, c] = ids.length ? await Promise.all([sb.from('post_likes').select('*').in('post_id', ids), sb.from('post_comments').select('*').in('post_id', ids).order('created_at')]) : [{}, {}];
@@ -4743,16 +4753,30 @@ async function reviewPost(id, ok) {
 (() => {
   const BOX = '.fb-text, .wa-text, .st-cap-text, .lk';
   const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
+  const ALL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+|(?<!\S)#[\p{L}\p{M}\p{N}_]+|(?<!\S)@[^\s@#.,!?،؛؟:()]+)/giu;
+  function tagLink(part) {
+    const a = document.createElement('a'), name = part.slice(1);
+    a.className = 'tlink'; a.href = '#'; a.textContent = part;
+    a.onclick = async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (part[0] === '#') return showTag(name);
+      const { data } = await sb.from('profiles').select('id,username').ilike('username', name).limit(20);
+      const u = (data || []).find((x) => x.username.trim().replace(/\s+/g, '_') === name);
+      if (u) openProfile(u.id); else showToast('العضو غير موجود');
+    };
+    return a;
+  }
   function linkify(el) {
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
     while (walk.nextNode()) {
       const n = walk.currentNode;
-      if (!n.parentElement.closest('a') && n.nodeValue.search(URL_RE) >= 0) nodes.push(n);
+      if (!n.parentElement.closest('a') && n.nodeValue.search(el.matches('.fb-text') ? ALL_RE : URL_RE) >= 0) nodes.push(n);
     }
     nodes.forEach((n) => {
       const out = document.createDocumentFragment();
-      n.nodeValue.split(URL_RE).forEach((part, i) => {
+      n.nodeValue.split(el.matches('.fb-text') ? ALL_RE : URL_RE).forEach((part, i) => {
         if (!(i % 2)) return out.append(part);
+        if (part[0] === '#' || part[0] === '@') return out.append(tagLink(part));
         const url = part.replace(/[.,!?;:)\]}،؛؟]+$/, ''), a = document.createElement('a');
         a.className = 'ulink'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.dir = 'ltr';
         a.href = /^www\./i.test(url) ? 'https://' + url : url;
@@ -4853,6 +4877,43 @@ async function quoteImage(text) {
 #pick-sheet { position: fixed; inset: 0; z-index: 10000; background: #000b; display: flex; align-items: center; justify-content: center; padding: 14px; }
 #pick-sheet > div { width: min(460px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 14px; border-radius: 16px; background: var(--bg-card); color: var(--text-main); }
 .pick-row { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #8883; } .pick-row input { width: 20px; height: 20px; flex: none; margin: 0; }
+</style>
+<script>
+/* ===== اقتراح الأعضاء بعد @ في البوستات وتعليقاتها ===== */
+(() => {
+  const box = document.createElement('div'); box.id = 'at-box'; box.hidden = true; document.body.append(box);
+  let timer;
+  document.addEventListener('input', (e) => {
+    const f = e.target;
+    if (!f.matches?.('#post-text, input[id^="pc-"]')) return;
+    clearTimeout(timer); box.hidden = true;
+    const m = /(^|\s)@([^\s@#]*)$/.exec(f.value.slice(0, f.selectionStart));
+    if (!m || !sb) return;
+    timer = setTimeout(async () => {
+      const end = f.selectionStart, { data } = await sb.from('profiles').select('username').ilike('username', '%' + m[2] + '%').limit(5);
+      box.textContent = '';
+      (data || []).filter((u) => u.username).forEach((u) => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = u.username;
+        b.onmousedown = (ev) => ev.preventDefault();
+        b.onclick = () => { f.setRangeText('@' + u.username.trim().replace(/\s+/g, '_') + ' ', end - m[2].length - 1, end, 'end'); box.hidden = true; f.focus(); };
+        box.append(b);
+      });
+      if (!box.children.length) return;
+      const r = f.getBoundingClientRect();
+      box.style.top = Math.min(r.bottom + 4, innerHeight - 230) + 'px'; box.style.left = r.left + 'px'; box.style.width = r.width + 'px';
+      box.hidden = false;
+    }, 250);
+  });
+  document.addEventListener('focusout', () => setTimeout(() => { box.hidden = true; }, 200));
+  addEventListener('scroll', () => { box.hidden = true; }, { passive: true });
+})();
+</script>
+<style>
+a.tlink { color: var(--gold); font-weight: 700; text-decoration: none; }
+#tag-bar { display: block; margin: 8px auto; }
+#at-box { position: fixed; z-index: 10002; max-height: 220px; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border-ornate); border-radius: 12px; }
+#at-box[hidden] { display: none; }
+#at-box button { display: block; width: 100%; padding: 10px 14px; border: 0; background: none; color: var(--text-main); font: inherit; text-align: right; }
 </style>
 </body>
 </html>
